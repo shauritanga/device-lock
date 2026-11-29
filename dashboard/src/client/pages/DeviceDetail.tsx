@@ -352,12 +352,18 @@ export default function DeviceDetail() {
                 {pendingCmd.type === 'LOCK' ? 'Lock' : 'Unlock'} pending
               </span>{' '}
               — {pendingCmd.status === 'QUEUED' ? 'queued' : 'sent'}, waiting for the
-              phone to check in.{' '}
+              phone to confirm.{' '}
+              {pendingCmd.type === 'LOCK' && device.status !== 'LOCKED' ? (
+                <span>
+                  The phone may already be locked offline; this clears when the Linda app
+                  next reaches the server.{' '}
+                </span>
+              ) : null}
               {isStale(device.lastCheckInAt) ? (
                 <span className="font-medium text-amber-700">
                   The Linda app on this phone has not contacted the server for{' '}
-                  {ago(device.lastCheckInAt).replace(' ago', '')}, so it cannot receive this
-                  command until it does. Having internet is not enough: the app itself must be running.
+                  {ago(device.lastCheckInAt).replace(' ago', '')}, so it cannot confirm
+                  until it does. Having internet is not enough: the app itself must be running.
                 </span>
               ) : null}
             </p>

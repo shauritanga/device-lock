@@ -147,9 +147,15 @@ export class AgentService {
   }
 
   /**
-   * The phone can lock itself (offline policy, cached due date). Record what it
-   * reports so the server's view matches, and clear a self-lock when the buyer
-   * has no arrears, otherwise a paid-up phone would stay locked forever.
+   * The phone can lock itself (offline policy, cached due date, SMS) before the
+   * server hears about it. Record what it reports so the dashboard matches, and
+   * clear a self-lock when the buyer has no arrears, otherwise a paid-up phone
+   * would stay locked forever.
+   *
+   * If a LOCK/UNLOCK is still pending but the phone is already in that state
+   * (common when SMS applied the command while data was down, or the phone
+   * locked itself offline), settle the command here — otherwise the console
+   * keeps saying "Lock pending" forever even though the phone is locked.
    */
   private async syncReportedLockState(deviceId: string, reported?: string) {
     if (reported !== 'LOCKED' && reported !== 'UNLOCKED') return;
@@ -164,14 +170,30 @@ export class AgentService {
         type: { in: [CommandType.LOCK, CommandType.UNLOCK] },
         status: { in: [CommandStatus.QUEUED, CommandStatus.SENT] },
       },
-      select: { id: true },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, type: true },
     });
-    if (pending) return; // a command in flight will settle the state itself
+
+    if (pending) {
+      const matches =
+        (reported === 'LOCKED' && pending.type === CommandType.LOCK) ||
+        (reported === 'UNLOCKED' && pending.type === CommandType.UNLOCK);
+      if (matches) {
+        await this.commands.ack(
+          deviceId,
+          pending.id,
+          'DONE',
+          'phone already in the requested lock state',
+        );
+      }
+      // Opposite command still in flight — leave it for pullPending to apply.
+      return;
+    }
 
     if (reported === 'LOCKED' && device.status === DeviceStatus.ACTIVE) {
       await this.prisma.scoped.device.update({
         where: { id: deviceId },
-        data: { status: DeviceStatus.LOCKED },
+        data: { status: DeviceStatus.LOCKED, lockedAt: new Date() },
       });
       await this.prisma.scoped.deviceEvent.create({
         data: { tenantId: device.tenantId, deviceId, type: 'LOCK_SELF_REPORTED', metadata: {} },
@@ -193,7 +215,7 @@ export class AgentService {
     } else if (reported === 'UNLOCKED' && device.status === DeviceStatus.LOCKED) {
       await this.prisma.scoped.device.update({
         where: { id: deviceId },
-        data: { status: DeviceStatus.ACTIVE },
+        data: { status: DeviceStatus.ACTIVE, lockedAt: null },
       });
     }
   }

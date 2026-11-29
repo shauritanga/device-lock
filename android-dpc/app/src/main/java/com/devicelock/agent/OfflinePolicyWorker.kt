@@ -14,7 +14,13 @@ class OfflinePolicyWorker(context: Context, params: WorkerParameters) :
 
     override fun doWork(): Result {
         val agent = AgentManager(applicationContext)
-        if (agent.isEnrolled()) runCatching { agent.enforceOfflinePolicy() }
+        if (!agent.isEnrolled()) return Result.success()
+        val lockedFor = runCatching { agent.enforceOfflinePolicy() }.getOrNull()
+        // As soon as data returns, tell the server we are locked so a queued
+        // LOCK stops showing as "pending" on the dashboard.
+        if (lockedFor != null) {
+            AgentSync.requestImmediateSync(applicationContext)
+        }
         return Result.success()
     }
 }
