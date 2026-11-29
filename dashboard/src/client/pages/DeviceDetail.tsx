@@ -170,7 +170,11 @@ export default function DeviceDetail() {
     .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
   const releaseWaiting = releaseCmds.find((c) => c.status === 'QUEUED' || c.status === 'SENT');
   const releaseFailed = !releaseWaiting && ['FAILED', 'EXPIRED'].includes(releaseCmds[0]?.status ?? '');
+  // Release is allowed with no loan (enrolled stock / re-registered IMEI) or a completed loan.
+  // Unpaid loans still need an owner force-release (checkbox in the confirm modal).
   const loanPaid = device.loan?.status === 'COMPLETED';
+  const noLoan = !device.loan;
+  const canOfferRelease = loanPaid || noLoan;
   const releasable = !['RELEASED', 'PENDING_ENROLLMENT', 'WIPED'].includes(device.status);
   const busy = lock.isPending || unlock.isPending;
   const canLock = device.status === 'ACTIVE' || device.status === 'DEFAULTED';
@@ -369,16 +373,20 @@ export default function DeviceDetail() {
             customer and is no longer managed.
           </p>
         </Card>
-      ) : !isAgent && loanPaid && releasable ? (
+      ) : !isAgent && canOfferRelease && releasable ? (
         <Card className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
           <div className="min-w-0 text-sm">
-            <p className="font-semibold text-ink">Loan fully paid</p>
+            <p className="font-semibold text-ink">
+              {noLoan ? 'No loan on this phone' : 'Loan fully paid'}
+            </p>
             <p className="mt-0.5 text-muted">
               {releaseWaiting
                 ? "Release queued — the phone is released on its next check-in."
                 : releaseFailed
                   ? 'The last release attempt did not complete. Try again.'
-                  : 'Release the phone to the customer. This removes all management and cannot be undone.'}
+                  : noLoan
+                    ? 'This phone is enrolled with no sale. Release it to remove management.'
+                    : 'Release the phone to the customer. This removes all management and cannot be undone.'}
             </p>
           </div>
           {releaseWaiting ? (
