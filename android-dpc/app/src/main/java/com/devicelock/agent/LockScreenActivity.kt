@@ -41,10 +41,18 @@ class LockScreenActivity : AppCompatActivity() {
     private val money = NumberFormat.getNumberInstance(Locale.US)
 
     private val poll = Handler(Looper.getMainLooper())
+    private val networkWindowHandler = Handler(Looper.getMainLooper())
+    private var networkWindowOpen = false
     private val pollRunnable = object : Runnable {
         override fun run() {
             if (agent.isEnrolled()) checkForRemoteUnlock()
             poll.postDelayed(this, POLL_INTERVAL_MS)
+        }
+    }
+    private val closeNetworkWindowRunnable = Runnable {
+        if (controller.isLocked()) {
+            networkWindowOpen = false
+            controller.bringLockScreenToFront()
         }
     }
 
@@ -130,7 +138,10 @@ class LockScreenActivity : AppCompatActivity() {
                 startActivity(intent)
                 true
             }.getOrDefault(false)
-            if (opened) return
+            if (opened) {
+                openTemporaryNetworkWindow()
+                return
+            }
         }
         // Last resort for odd OEMs: temporarily allow the Settings package so
         // the customer can still reach Wi-Fi. On modern Android this path
@@ -141,9 +152,18 @@ class LockScreenActivity : AppCompatActivity() {
                 startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS))
                 true
             }.getOrDefault(false)
-            if (opened) return
+            if (opened) {
+                openTemporaryNetworkWindow()
+                return
+            }
         }
         Toast.makeText(this, R.string.lock_network_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openTemporaryNetworkWindow() {
+        networkWindowOpen = true
+        networkWindowHandler.removeCallbacks(closeNetworkWindowRunnable)
+        networkWindowHandler.postDelayed(closeNetworkWindowRunnable, NETWORK_WINDOW_MS)
     }
 
     private fun showPayOtherPanel(show: Boolean) {
@@ -266,6 +286,8 @@ class LockScreenActivity : AppCompatActivity() {
             dismiss()
             return
         }
+        networkWindowOpen = false
+        networkWindowHandler.removeCallbacks(closeNetworkWindowRunnable)
         controller.markLockScreenShown()
         controller.ensureLockTaskPackages()
         // Coming back from Wi‑Fi settings: push a check-in so Unlock / "Lock
@@ -275,8 +297,16 @@ class LockScreenActivity : AppCompatActivity() {
         poll.postDelayed(pollRunnable, POLL_INTERVAL_MS)
     }
 
+    override fun onPause() {
+        super.onPause()
+        if (!leaving.get() && controller.isLocked() && !networkWindowOpen) {
+            controller.bringLockScreenToFront()
+        }
+    }
+
     override fun onDestroy() {
         poll.removeCallbacks(pollRunnable)
+        networkWindowHandler.removeCallbacks(closeNetworkWindowRunnable)
         runCatching { unregisterReceiver(unlockReceiver) }
         super.onDestroy()
     }
@@ -346,6 +376,7 @@ class LockScreenActivity : AppCompatActivity() {
 
     companion object {
         private const val POLL_INTERVAL_MS = 5_000L
+        private const val NETWORK_WINDOW_MS = 15_000L
 
         /** Tanzania / GSM standard emergency number. */
         private const val EMERGENCY_NUMBER = "112"

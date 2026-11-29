@@ -177,6 +177,15 @@ class DeviceLockController(private val context: Context) {
             .onFailure { Log.w(TAG, "lockNow failed", it) }
     }
 
+    /**
+     * While temporarily allowing the network panel/settings, pull the lock
+     * screen back to the front once that short window expires.
+     */
+    fun bringLockScreenToFront() {
+        if (!isDeviceOwner() || !isLocked()) return
+        showLockScreen()
+    }
+
     /** Called by [LockScreenActivity] once it is on screen. */
     fun markLockScreenShown() = setLockScreenShown(true)
 

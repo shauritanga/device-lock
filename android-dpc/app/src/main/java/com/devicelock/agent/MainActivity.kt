@@ -98,6 +98,14 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (controller.isLocked()) {
+            startActivity(
+                Intent(this, LockScreenActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            )
+            finish()
+            return
+        }
         refreshStatus()
         poll.postDelayed(pollRunnable, POLL_INTERVAL_MS)
     }

@@ -27,8 +27,8 @@ android {
         applicationId = "com.devicelock.agent"
         minSdk = 24
         targetSdk = 34
-        versionCode = 23
-        versionName = "0.6.13"
+        versionCode = 24
+        versionName = "0.6.14"
 
         // Production API only — not overridable on-device. HTTPS only.
         buildConfigField(
