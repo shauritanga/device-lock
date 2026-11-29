@@ -161,11 +161,12 @@ re-read from Snippe's API before anything is applied.
 Verify the flow against a fake gateway (no real money) with a throwaway database:
 `TEST_DATABASE_URL=…/linda_test npm run test:snippe` (after `npm run build`).
 
-## Packages, payment gate and the Negotiation package
+## Packages, payment gate and the custom packages
 
 Every company has a collections **package**: Starter (prepaid phones at 18,000 each), Growth,
-Business (flat monthly), or **Negotiation** (for lenders with no phones, e.g. microcredit; the
-monthly fee is agreed per client and entered at activation; no phones or loans allowed).
+Business (flat monthly), **Enterprise** (76+ phones, monthly fee agreed per client), or
+**Negotiation** (for lenders with no phones, e.g. microcredit; the monthly fee is agreed per
+client and entered at activation; no phones or loans allowed).
 
 A company created from now on is **read-only until its first package invoice is paid** (an admin
 activates the package, the first invoice is created automatically, and "Mark paid" unlocks it). A

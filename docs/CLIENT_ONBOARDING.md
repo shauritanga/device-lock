@@ -46,6 +46,7 @@ Open **Companies**, then the company, then the **Billing** tab, then **Activate 
 | Starter | 1 to 39 | 18,000 per phone per month. Set the **phone allowance** the client has paid for. |
 | Growth | 40 to 59 | 700,000 flat |
 | Business | 60 to 75 | 900,000 flat |
+| Enterprise | 76 and above | the fee you agree, entered as the agreed monthly fee |
 | Negotiation | lenders with no phones | the fee you agree, entered as the agreed monthly fee |
 
 The **phone allowance** is a hard limit: the client cannot register more phones than this.

@@ -108,8 +108,9 @@ provisioning on a factory-reset phone.
 ## Collections packages
 
 Starter 1–39 phones at 18,000 per phone per month, Growth 40–59 at 700,000 flat,
-Business 60–75 at 900,000 flat, and Negotiation (lenders with no phones, fee agreed
-per client). The bands are written in several places; change all of them together:
+Business 60–75 at 900,000 flat, Enterprise 76+ at a fee agreed per client, and
+Negotiation (lenders with no phones, fee agreed per client). The bands are written
+in several places; change all of them together:
 
 - `backend/src/collections/packages.ts` (the source of truth)
 - `packageCodeForCount` in `backend/src/collections/collections.service.ts`

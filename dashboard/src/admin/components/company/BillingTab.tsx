@@ -82,6 +82,8 @@ export function BillingTab({
               ? '—'
               : sub.packageCode === 'NEGOTIATION'
                 ? 'None (no phones)'
+                : sub.packageCode === 'ENTERPRISE'
+                  ? '76+ (no fixed cap)'
                 : (sub.phoneAllowance ?? 'No limit')}
           </Fact>
           <Fact label="Phones in use">{billing?.activeDevices ?? 0}</Fact>

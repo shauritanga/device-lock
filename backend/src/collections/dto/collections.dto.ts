@@ -42,7 +42,7 @@ export class ActivateSubscriptionDto {
   @Min(1)
   phoneAllowance?: number;
 
-  /** Negotiation only: the monthly fee agreed with the client (TZS). */
+  /** Enterprise / Negotiation only: the monthly fee agreed with the client (TZS). */
   @IsOptional()
   @IsNumber()
   @Min(1)

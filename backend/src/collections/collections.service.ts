@@ -306,7 +306,7 @@ export class CollectionsService {
     const def = COLLECTIONS_PACKAGES[dto.packageCode];
 
     // What the client is paying for, and the phone limit that goes with it.
-    let phoneAllowance: number;
+    let phoneAllowance: number | null;
     let unitPrice: number | null = def.unitPrice;
     let flatPrice: number | null = def.flatPrice;
     if (dto.packageCode === CollectionsPackage.NEGOTIATION) {
@@ -319,6 +319,18 @@ export class CollectionsService {
         throw new BadRequestException('Enter the monthly fee agreed with this client');
       }
       phoneAllowance = 0;
+      flatPrice = dto.agreedMonthlyPrice;
+    } else if (dto.packageCode === CollectionsPackage.ENTERPRISE) {
+      if (activeDevices < def.deviceBandMin) {
+        throw new BadRequestException(
+          `Package ${dto.packageCode} is for clients with ${def.deviceBandMin}+ phones; this client has ${activeDevices}`,
+        );
+      }
+      if (!dto.agreedMonthlyPrice) {
+        throw new BadRequestException('Enter the monthly fee agreed with this client');
+      }
+      // Enterprise is custom-priced but phone-enabled, so do not enforce a cap.
+      phoneAllowance = null;
       flatPrice = dto.agreedMonthlyPrice;
     } else if (def.priceModel === 'PER_DEVICE') {
       // Starter: the client prepays for a set number of phones.
@@ -3300,6 +3312,7 @@ function packageCodeForCount(count: number): CollectionsPackage | null {
   if (count >= 1 && count <= 39) return CollectionsPackage.STARTER;
   if (count >= 40 && count <= 59) return CollectionsPackage.GROWTH;
   if (count >= 60 && count <= 75) return CollectionsPackage.BUSINESS;
+  if (count >= 76) return CollectionsPackage.ENTERPRISE;
   return null;
 }
 

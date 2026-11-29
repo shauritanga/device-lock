@@ -32,6 +32,7 @@ enum CollectionsPackage {
   STARTER // 1–39 devices, per-device pricing
   GROWTH // 40–59 devices, flat monthly
   BUSINESS // 60–75 devices, flat monthly
+  ENTERPRISE // 76+ devices, fee agreed per client
   NEGOTIATION // for lenders with no phones (e.g. microcredit); price agreed per client
 }
 
@@ -467,11 +468,11 @@ model CollectionsSubscription {
   // Snapshot / limits at activation
   deviceBandMin  Int
   deviceBandMax  Int
-  priceModel     String // PER_DEVICE | FLAT | CUSTOM (negotiation: agreed fee in flatPrice)
+  priceModel     String // PER_DEVICE | FLAT | CUSTOM (enterprise/negotiation: agreed fee in flatPrice)
   // Phones the client has paid for and may register (null = legacy, no cap).
   phoneAllowance Int?
   unitPrice      Decimal?                      @db.Decimal(14, 2) // per device (Starter)
-  flatPrice      Decimal?                      @db.Decimal(14, 2) // Growth / Business
+  flatPrice      Decimal?                      @db.Decimal(14, 2) // Growth / Business / custom packages
   currency       String                        @default("TZS")
   activatedAt    DateTime?
   activatedById  String?

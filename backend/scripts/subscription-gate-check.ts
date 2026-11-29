@@ -143,7 +143,23 @@ async function main() {
     const wp = await call('POST', '/collections/subscriptions/activate', admin, { tenantId: withPhones.tenant.id, packageCode: 'NEGOTIATION', agreedMonthlyPrice: 100000 });
     check('a company that already has phones cannot take Negotiation (400)', wp.status === 400, wp.json);
 
-    // ---- 6. exempt companies and the admin switch
+    // ---- 6. Enterprise package
+    console.log('\n# Enterprise package (76+ phones, agreed price, phones allowed)');
+    const ent = await mkCompany('enterprise');
+    for (let i = 0; i < 76; i++) {
+      await db.device.create({ data: { tenantId: ent.tenant.id, imei: `76${suffix}${i}`.padEnd(15, '0'), status: 'ACTIVE' } });
+    }
+    const noEntPrice = await call('POST', '/collections/subscriptions/activate', admin, { tenantId: ent.tenant.id, packageCode: 'ENTERPRISE' });
+    check('Enterprise needs an agreed monthly fee (400)', noEntPrice.status === 400, noEntPrice.json);
+    const entAct = await call('POST', '/collections/subscriptions/activate', admin, { tenantId: ent.tenant.id, packageCode: 'ENTERPRISE', agreedMonthlyPrice: 1500000 });
+    check('Enterprise activates with an agreed fee', entAct.status === 201 || entAct.status === 200, entAct.json);
+    const entInv = await db.collectionsInvoice.findFirst({ where: { tenantId: ent.tenant.id } });
+    check('first Enterprise invoice is the agreed fee', !!entInv && Number(entInv.total) === 1500000, entInv);
+    await call('POST', `/collections/invoices/${entInv!.id}/mark-paid`, admin, {});
+    acc = await call('GET', '/subscription/access', ent.owner);
+    check('Enterprise is unlocked once paid and does not set no-phones', acc.json.allowed === true && acc.json.noPhones === false, acc.json);
+
+    // ---- 7. exempt companies and the admin switch
     console.log('\n# Existing companies are exempt; admin can switch the rule on');
     const e = await mkCompany('legacy', { subscriptionRequired: false });
     check('exempt company can work with no package', (await call('POST', '/customers', e.owner, { fullName: 'Ana Lee', phone: '255700000010', nationalId: 'NID12345678', idDocumentType: 'NATIONAL_ID', address: 'Dar es Salaam' })).status === 201);

@@ -47,6 +47,17 @@ export const COLLECTIONS_PACKAGES: Record<CollectionsPackage, PackageDef> = {
     flatPrice: 900_000,
     currency: 'TZS',
   },
+  ENTERPRISE: {
+    code: CollectionsPackage.ENTERPRISE,
+    label: 'Enterprise',
+    deviceBandMin: 76,
+    // No practical cap: the monthly fee is agreed per client, not per phone.
+    deviceBandMax: 999_999,
+    priceModel: 'CUSTOM',
+    unitPrice: null,
+    flatPrice: null,
+    currency: 'TZS',
+  },
   NEGOTIATION: {
     code: CollectionsPackage.NEGOTIATION,
     label: 'Negotiation',
@@ -65,6 +76,7 @@ export function packageForDeviceCount(count: number): PackageDef | null {
   if (count >= 1 && count <= 39) return COLLECTIONS_PACKAGES.STARTER;
   if (count >= 40 && count <= 59) return COLLECTIONS_PACKAGES.GROWTH;
   if (count >= 60 && count <= 75) return COLLECTIONS_PACKAGES.BUSINESS;
+  if (count >= 76) return COLLECTIONS_PACKAGES.ENTERPRISE;
   return null;
 }
 
@@ -109,6 +121,7 @@ export function subscriptionMonthly(sub: PricedSubscription, activeDevices: numb
 export function allowanceFor(code: CollectionsPackage, requested?: number | null): number {
   if (code === CollectionsPackage.NEGOTIATION) return 0;
   const p = COLLECTIONS_PACKAGES[code];
+  if (code === CollectionsPackage.ENTERPRISE) return p.deviceBandMax;
   if (p.priceModel === 'PER_DEVICE') return requested ?? 0;
   return p.deviceBandMax;
 }

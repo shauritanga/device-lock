@@ -28,6 +28,7 @@ Platform sells **follow-up capacity** and **collector labour**, not the loan boo
 | **Starter** | Less than 40 | TZS 18,000 / device / month |
 | **Growth** | 40–59 | TZS 700,000 / month (flat) |
 | **Business** | 60–75 | TZS 900,000 / month (flat) |
+| **Enterprise** | 76+ | Agreed per client |
 
 **Activation rules (recommended):**
 
@@ -511,6 +512,7 @@ Optional: `CollectionCase.closedAt` + `closedReason = PAID`.
 | Starter | `activeDevices × 18_000` (band: &lt; 40) |
 | Growth | `700_000` flat (band: 40–59) |
 | Business | `900_000` flat (band: 60–75) |
+| Enterprise | agreed fee (band: 76+) |
 
 **Activation checklist**
 
@@ -588,7 +590,7 @@ Document these in admin help so historical year-over-year numbers stay comparabl
 ### Phase 1 — Foundation (1–1.5 weeks) — **DONE (local code 2026-07-19)**
 
 - [x] Roles: `COLLECTOR`, `COLLECTIONS_ADMIN`  
-- [x] `CollectionsSubscription` + package config (Starter / Growth / Business)  
+- [x] `CollectionsSubscription` + package config (Starter / Growth / Business / Enterprise)  
 - [x] `CollectionCase` + auto-create from overdue when subscribed  
 - [x] Assignment APIs + **My queue / Admin queue** UI (`/collections`)  
 - [x] Company name on every case row  
@@ -660,7 +662,7 @@ UI `/collections/reports`
 
 ### Phase 5 — Billing for packages (3–5 days) — **DONE (code 2026-07-19)**
 
-- [x] Invoice generation for Starter / Growth / Business (`CollectionsInvoice`)  
+- [x] Invoice generation for Starter / Growth / Business / Enterprise (`CollectionsInvoice`)  
 - [x] Activation UI (already in Phase 1) + generate / mark paid / process past due  
 - [x] Mark subscription `PAST_DUE` when invoice overdue (sync only works for ACTIVE)  
 

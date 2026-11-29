@@ -104,7 +104,10 @@ export default function CompanyDetail() {
           tenantId: id,
           packageCode,
           phoneAllowance: packageCode === 'STARTER' && phones ? Number(phones) : undefined,
-          agreedMonthlyPrice: packageCode === 'NEGOTIATION' && agreedFee ? Number(agreedFee) : undefined,
+          agreedMonthlyPrice:
+            (packageCode === 'NEGOTIATION' || packageCode === 'ENTERPRISE') && agreedFee
+              ? Number(agreedFee)
+              : undefined,
           notes: notes || undefined,
         })
       ).data,
@@ -273,8 +276,10 @@ export default function CompanyDetail() {
                 >
                   <p className="font-semibold text-ink">{p.label}</p>
                   <p className="mt-0.5 text-xs text-muted">
-                    {p.priceModel === 'CUSTOM'
-                      ? 'For lenders with no phones'
+                    {p.code === 'ENTERPRISE'
+                      ? '76+ phones'
+                      : p.priceModel === 'CUSTOM'
+                        ? 'For lenders with no phones'
                       : p.priceModel === 'PER_DEVICE'
                         ? `Up to ${p.deviceBandMax} phones`
                         : `Up to ${p.deviceBandMax} phones (${p.deviceBandMin}+)`}
@@ -295,6 +300,7 @@ export default function CompanyDetail() {
                 <option value="STARTER">STARTER</option>
                 <option value="GROWTH">GROWTH</option>
                 <option value="BUSINESS">BUSINESS</option>
+                <option value="ENTERPRISE">ENTERPRISE</option>
                 <option value="NEGOTIATION">NEGOTIATION</option>
               </Select>
             </Field>
@@ -318,8 +324,15 @@ export default function CompanyDetail() {
               />
             </Field>
           ) : null}
-          {packageCode === 'NEGOTIATION' ? (
-            <Field label="Agreed monthly fee (TZS)" hint="The price you agreed with this client. They can't register phones on this package.">
+          {packageCode === 'NEGOTIATION' || packageCode === 'ENTERPRISE' ? (
+            <Field
+              label="Agreed monthly fee (TZS)"
+              hint={
+                packageCode === 'NEGOTIATION'
+                  ? "The price you agreed with this client. They can't register phones on this package."
+                  : 'The price you agreed with this client. Enterprise covers 76+ phones with no fixed cap.'
+              }
+            >
               <Input
                 type="number"
                 min={1}
@@ -333,6 +346,11 @@ export default function CompanyDetail() {
             <p className="text-xs text-muted">
               Flat monthly price. The client can register up to{' '}
               {packages.data?.find((p) => p.code === packageCode)?.deviceBandMax ?? ''} phones.
+            </p>
+          ) : null}
+          {packageCode === 'ENTERPRISE' ? (
+            <p className="text-xs text-muted">
+              Custom monthly price. This package is for clients with 76+ phones and does not enforce a fixed phone cap.
             </p>
           ) : null}
           <Field label="Notes">
