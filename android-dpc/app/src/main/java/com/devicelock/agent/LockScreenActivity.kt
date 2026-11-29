@@ -132,6 +132,17 @@ class LockScreenActivity : AppCompatActivity() {
             }.getOrDefault(false)
             if (opened) return
         }
+        // Last resort for odd OEMs: temporarily allow the Settings package so
+        // the customer can still reach Wi-Fi. On modern Android this path
+        // should not be needed because the Internet panel is whitelisted.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            controller.ensureLockTaskPackages()
+            val opened = runCatching {
+                startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS))
+                true
+            }.getOrDefault(false)
+            if (opened) return
+        }
         Toast.makeText(this, R.string.lock_network_failed, Toast.LENGTH_LONG).show()
     }
 

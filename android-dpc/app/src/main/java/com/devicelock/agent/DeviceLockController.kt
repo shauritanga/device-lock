@@ -229,8 +229,8 @@ class DeviceLockController(private val context: Context) {
      */
     /**
      * Packages allowed to run while the kiosk is active: this app, the default
-     * dialer (emergency/support calls), and network Settings so a locked
-     * customer can turn Wi‑Fi or mobile data back on.
+     * dialer (emergency/support calls), and only the narrow network UI needed
+     * to get the phone back online.
      */
     private fun lockTaskPackages(): Array<String> {
         val dialer = runCatching {
@@ -253,35 +253,32 @@ class DeviceLockController(private val context: Context) {
             .onFailure { Log.w(TAG, "setLockTaskPackages failed", it) }
     }
 
-    /** Packages that handle Wi‑Fi / mobile-data settings on this OEM. */
+    /** Packages that handle the narrowest network UI we can open on this OEM. */
     fun networkSettingsPackages(): List<String> {
-        val intents = buildList {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                add(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY))
-                add(Intent(Settings.Panel.ACTION_WIFI))
-            }
-            add(Intent(Settings.ACTION_WIFI_SETTINGS))
-            add(Intent(Settings.ACTION_WIRELESS_SETTINGS))
-            add(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS))
-        }
+        val intents = networkSettingsIntents()
         val resolved = intents.mapNotNull { intent ->
             context.packageManager
                 .resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
                 ?.activityInfo
                 ?.packageName
         }
-        return (resolved + "com.android.settings").distinct()
+        return resolved.distinct()
     }
 
-    /** Intents to try, in order, when the lock screen asks to open network settings. */
+    /**
+     * Intents to try, in order, when the lock screen asks to open network settings.
+     *
+     * On Android 10+ prefer the Internet panel, which is a compact overlay and
+     * returns straight back to the lock screen instead of exposing the full
+     * Settings app. Older Android versions have no such panel, so the narrowest
+     * fallback we have is Wi-Fi settings.
+     */
     fun networkSettingsIntents(): List<Intent> = buildList {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             add(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY))
-            add(Intent(Settings.Panel.ACTION_WIFI))
+        } else {
+            add(Intent(Settings.ACTION_WIFI_SETTINGS))
         }
-        add(Intent(Settings.ACTION_WIFI_SETTINGS))
-        add(Intent(Settings.ACTION_WIRELESS_SETTINGS))
-        add(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS))
     }.map { it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
 
     fun unlock() {
