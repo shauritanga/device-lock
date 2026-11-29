@@ -58,8 +58,13 @@
     <string name="pay_remaining_confirm_msg">This sends a mobile-money request for %1$s — everything still owed on this phone. After it clears, the loan is paid and the phone is released.</string>
     <string name="pay_remaining_confirm_ok">Pay %1$s</string>
     <string name="lock_pay_other_number">Pay with a different number</string>
-    <string name="lock_pay_other_hint">Mobile-money number, e.g. 0712 345 678</string>
+    <string name="lock_pay_other_title">Pay from another number</string>
+    <string name="lock_pay_other_help">Enter the mobile-money number that should receive the payment prompt, then tap Pay below.</string>
+    <string name="lock_pay_other_hint">e.g. 0712 345 678</string>
     <string name="lock_pay_other_invalid">Enter a valid mobile-money number</string>
+    <string name="lock_pay_other_cancel">Use my registered number instead</string>
+    <string name="lock_pay_other_next">Pay next installment with this number</string>
+    <string name="lock_pay_other_remaining">Pay remaining balance with this number</string>
     <string name="pay_now_starting">Starting mobile money payment…</string>
     <string name="pay_now_started">Payment request sent. Confirm on your phone, then the device will update automatically.</string>
     <string name="pay_now_failed">Could not start payment</string>

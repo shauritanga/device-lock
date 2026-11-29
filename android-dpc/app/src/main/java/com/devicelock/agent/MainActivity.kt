@@ -65,16 +65,16 @@ class MainActivity : AppCompatActivity() {
         binding.btnUninstall.setOnClickListener { uninstallSelf() }
         binding.btnDebugRelease.setOnClickListener { requestDebugRelease() }
         binding.btnNotifications.setOnClickListener { toast("No new notifications") }
-        binding.btnPayNow.setOnClickListener { payNowFromSummary() }
-        binding.btnPayRemaining.setOnClickListener { confirmPayRemaining() }
+        binding.btnPayNow.setOnClickListener { payNowFromSummary(requireOtherNumber = false) }
+        binding.btnPayRemaining.setOnClickListener { confirmPayRemaining(requireOtherNumber = false) }
+        binding.btnPayOtherNext.setOnClickListener { payNowFromSummary(requireOtherNumber = true) }
+        binding.btnPayOtherRemaining.setOnClickListener { confirmPayRemaining(requireOtherNumber = true) }
         binding.btnCallSupport.setOnClickListener { dialSupport() }
         // Optionally pay from another wallet (a relative's, a different SIM). The
-        // payment still counts toward this device's loan.
-        binding.btnPayOtherNumber.setOnClickListener {
-            val show = binding.editPayPhone.visibility != View.VISIBLE
-            binding.editPayPhone.visibility = if (show) View.VISIBLE else View.GONE
-            if (show) binding.editPayPhone.requestFocus() else binding.editPayPhone.text.clear()
-        }
+        // payment still counts toward this device's loan. The alternate panel puts
+        // the number field above the Pay buttons so the next step is obvious.
+        binding.btnPayOtherNumber.setOnClickListener { showPayOtherPanel(true) }
+        binding.btnPayOtherCancel.setOnClickListener { showPayOtherPanel(false) }
         binding.bottomNav.setOnItemSelectedListener {
             showPage(it.itemId)
             true
@@ -279,8 +279,8 @@ class MainActivity : AppCompatActivity() {
             binding.txtPaid.text = getString(R.string.home_no_loan_detail)
             binding.progressPaid.progress = 0
             binding.txtNextPayment.text = getString(R.string.home_all_paid)
-            binding.btnPayNow.isEnabled = false
-            binding.btnPayRemaining.visibility = View.GONE
+            setPayActionsEnabled(false)
+            setPayRemainingVisible(false)
         } else {
             binding.txtRemaining.text = formatMoney(loan.remainingAmount, loan.currency)
             binding.txtPaid.text = getString(
@@ -303,10 +303,9 @@ class MainActivity : AppCompatActivity() {
                     formatApiDate(it.dueDate),
                 )
             } ?: getString(R.string.home_all_paid)
-            binding.btnPayNow.isEnabled = loan.remainingAmount > 0.0
+            setPayActionsEnabled(loan.remainingAmount > 0.0)
             // Full payoff only when more than the next installment is owed.
-            binding.btnPayRemaining.visibility =
-                if (loan.remainingAmount > nextDue + 0.5) View.VISIBLE else View.GONE
+            setPayRemainingVisible(loan.remainingAmount > nextDue + 0.5)
         }
 
         renderInstallments(summary.installments, loan?.currency ?: "")
@@ -325,8 +324,9 @@ class MainActivity : AppCompatActivity() {
         binding.txtPaid.text = message
         binding.progressPaid.progress = 0
         binding.txtNextPayment.text = "—"
-        binding.btnPayNow.isEnabled = false
-        binding.btnPayRemaining.visibility = View.GONE
+        setPayActionsEnabled(false)
+        setPayRemainingVisible(false)
+        showPayOtherPanel(false)
         clearList(binding.listInstallments, binding.emptyInstallments, getString(R.string.payments_no_installments))
         clearList(binding.listRecentPayments, binding.emptyRecentPayments, getString(R.string.payments_no_recent))
         binding.listProfileCustomer.removeAllViews()
@@ -500,16 +500,39 @@ class MainActivity : AppCompatActivity() {
     private fun formatMoney(amount: Double, currency: String): String =
         listOf(currency, money.format(amount)).filter { it.isNotBlank() }.joinToString(" ")
 
-    private fun payNowFromSummary() {
+    private fun showPayOtherPanel(show: Boolean) {
+        binding.panelPayRegistered.visibility = if (show) View.GONE else View.VISIBLE
+        binding.panelPayOther.visibility = if (show) View.VISIBLE else View.GONE
+        if (show) {
+            binding.editPayPhone.requestFocus()
+        } else {
+            binding.editPayPhone.text.clear()
+            binding.editPayPhone.error = null
+        }
+    }
+
+    private fun setPayActionsEnabled(enabled: Boolean) {
+        binding.btnPayNow.isEnabled = enabled
+        binding.btnPayOtherNext.isEnabled = enabled
+        binding.btnPayOtherNumber.isEnabled = enabled
+    }
+
+    private fun setPayRemainingVisible(visible: Boolean) {
+        val v = if (visible) View.VISIBLE else View.GONE
+        binding.btnPayRemaining.visibility = v
+        binding.btnPayOtherRemaining.visibility = v
+    }
+
+    private fun payNowFromSummary(requireOtherNumber: Boolean) {
         val summary = latestSummary ?: return toast(getString(R.string.summary_failed))
         val loan = summary.loan ?: return toast(getString(R.string.pay_no_loan))
         val amount = summary.nextPayment?.let { (it.amount - it.amountPaid).coerceAtLeast(0.0) }
             ?: loan.remainingAmount
         if (amount <= 0.0) return toast(getString(R.string.pay_nothing_due))
-        startPayNow(amount)
+        startPayNow(amount, requireOtherNumber)
     }
 
-    private fun confirmPayRemaining() {
+    private fun confirmPayRemaining(requireOtherNumber: Boolean) {
         val summary = latestSummary ?: return toast(getString(R.string.summary_failed))
         val loan = summary.loan ?: return toast(getString(R.string.pay_no_loan))
         val amount = loan.remainingAmount
@@ -519,27 +542,31 @@ class MainActivity : AppCompatActivity() {
             .setTitle(R.string.pay_remaining_confirm_title)
             .setMessage(getString(R.string.pay_remaining_confirm_msg, pretty))
             .setPositiveButton(getString(R.string.pay_remaining_confirm_ok, pretty)) { _, _ ->
-                startPayNow(amount)
+                startPayNow(amount, requireOtherNumber)
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
 
-    private fun startPayNow(amount: Double) {
+    private fun startPayNow(amount: Double, requireOtherNumber: Boolean) {
         val summary = latestSummary ?: return toast(getString(R.string.summary_failed))
-        // Another number only when the customer chose to type one; otherwise the registered number.
-        val other = binding.editPayPhone.visibility == View.VISIBLE
-        val typed = if (other) binding.editPayPhone.text.toString().filter { it.isDigit() } else ""
-        if (other && !Msisdn.isValidTz(typed)) {
-            binding.editPayPhone.error = getString(R.string.lock_pay_other_invalid)
-            return
+        val phone = if (requireOtherNumber) {
+            val typed = binding.editPayPhone.text.toString().filter { it.isDigit() }
+            if (!Msisdn.isValidTz(typed)) {
+                binding.editPayPhone.error = getString(R.string.lock_pay_other_invalid)
+                return
+            }
+            typed
+        } else {
+            summary.customer?.phone
         }
         toast(getString(R.string.pay_now_starting))
-        agent.payNow(amount, typed.ifEmpty { summary.customer?.phone }) { result ->
+        agent.payNow(amount, phone) { result ->
             result
                 .onSuccess {
                     toast(getString(R.string.pay_now_started))
                     AgentSync.requestImmediateSync(applicationContext)
+                    showPayOtherPanel(false)
                     loadCustomerSummary()
                 }
                 .onFailure { toast("${getString(R.string.pay_now_failed)}: ${it.message}") }

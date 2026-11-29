@@ -34,44 +34,105 @@
         android:textSize="16sp"
         android:gravity="center" />
 
-    <Button
-        android:id="@+id/btnPayNow"
+    <LinearLayout
+        android:id="@+id/panelPayRegistered"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="32dp"
-        android:text="@string/action_pay_now" />
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
 
-    <Button
-        android:id="@+id/btnPayRemaining"
+        <Button
+            android:id="@+id/btnPayNow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/action_pay_now" />
+
+        <Button
+            android:id="@+id/btnPayRemaining"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="@string/action_pay_remaining" />
+
+        <TextView
+            android:id="@+id/btnPayOtherNumber"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:padding="8dp"
+            android:text="@string/lock_pay_other_number"
+            android:textColor="#9CC4FF"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/panelPayOther"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:text="@string/action_pay_remaining" />
+        android:layout_marginTop="32dp"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:visibility="gone">
 
-    <TextView
-        android:id="@+id/btnPayOtherNumber"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:padding="8dp"
-        android:text="@string/lock_pay_other_number"
-        android:textColor="#9CC4FF"
-        android:textSize="15sp"
-        android:textStyle="bold" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="@string/lock_pay_other_title"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:textStyle="bold" />
 
-    <EditText
-        android:id="@+id/editPayPhone"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:autofillHints="phone"
-        android:hint="@string/lock_pay_other_hint"
-        android:importantForAutofill="no"
-        android:inputType="phone"
-        android:maxLength="16"
-        android:textColor="#FFFFFF"
-        android:textColorHint="#8FA3C0"
-        android:visibility="gone" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:text="@string/lock_pay_other_help"
+            android:textColor="#D6E0F0"
+            android:textSize="14sp" />
+
+        <EditText
+            android:id="@+id/editPayPhone"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:autofillHints="phone"
+            android:hint="@string/lock_pay_other_hint"
+            android:importantForAutofill="no"
+            android:inputType="phone"
+            android:maxLength="16"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#8FA3C0" />
+
+        <Button
+            android:id="@+id/btnPayOtherNext"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="@string/lock_pay_other_next" />
+
+        <Button
+            android:id="@+id/btnPayOtherRemaining"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="@string/lock_pay_other_remaining"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/btnPayOtherCancel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:padding="8dp"
+            android:text="@string/lock_pay_other_cancel"
+            android:textColor="#9CC4FF"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 
     <Button
         android:id="@+id/btnCheckPayment"

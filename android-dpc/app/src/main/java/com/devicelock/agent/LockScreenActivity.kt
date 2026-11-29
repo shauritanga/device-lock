@@ -96,17 +96,14 @@ class LockScreenActivity : AppCompatActivity() {
         // Company helpline for payment and account questions.
         binding.btnSupport.setOnClickListener { dial(BuildConfig.SUPPORT_PHONE) }
 
-        // Optionally pay from another wallet (a relative's, a different SIM).
-        // The payment still counts toward this device's loan.
-        binding.btnPayOtherNumber.setOnClickListener {
-            val show = binding.editPayPhone.visibility != View.VISIBLE
-            binding.editPayPhone.visibility = if (show) View.VISIBLE else View.GONE
-            if (show) binding.editPayPhone.requestFocus() else binding.editPayPhone.text.clear()
-        }
-
         binding.btnPayRemaining.visibility = View.GONE
-        binding.btnPayNow.setOnClickListener { startPayNow(amount = null) }
-        binding.btnPayRemaining.setOnClickListener { confirmPayRemaining() }
+        binding.btnPayOtherRemaining.visibility = View.GONE
+        binding.btnPayNow.setOnClickListener { startPayNow(amount = null, requireOtherNumber = false) }
+        binding.btnPayRemaining.setOnClickListener { confirmPayRemaining(requireOtherNumber = false) }
+        binding.btnPayOtherNext.setOnClickListener { startPayNow(amount = null, requireOtherNumber = true) }
+        binding.btnPayOtherRemaining.setOnClickListener { confirmPayRemaining(requireOtherNumber = true) }
+        binding.btnPayOtherNumber.setOnClickListener { showPayOtherPanel(true) }
+        binding.btnPayOtherCancel.setOnClickListener { showPayOtherPanel(false) }
 
         // "I've paid" only asks the backend to re-check; it can NEVER unlock the
         // device locally. The device unlocks only when the backend confirms
@@ -120,6 +117,17 @@ class LockScreenActivity : AppCompatActivity() {
         loadPayoffState()
     }
 
+    private fun showPayOtherPanel(show: Boolean) {
+        binding.panelPayRegistered.visibility = if (show) View.GONE else View.VISIBLE
+        binding.panelPayOther.visibility = if (show) View.VISIBLE else View.GONE
+        if (show) {
+            binding.editPayPhone.requestFocus()
+        } else {
+            binding.editPayPhone.text.clear()
+            binding.editPayPhone.error = null
+        }
+    }
+
     private fun loadPayoffState() {
         agent.fetchCustomerSummary { result ->
             result.onSuccess { outcome ->
@@ -127,6 +135,7 @@ class LockScreenActivity : AppCompatActivity() {
                 if (loan == null || loan.remainingAmount <= 0.0) {
                     remainingAmount = null
                     binding.btnPayRemaining.visibility = View.GONE
+                    binding.btnPayOtherRemaining.visibility = View.GONE
                     return@onSuccess
                 }
                 remainingAmount = loan.remainingAmount
@@ -134,13 +143,15 @@ class LockScreenActivity : AppCompatActivity() {
                 val nextDue = outcome.summary.nextPayment?.let {
                     (it.amount - it.amountPaid).coerceAtLeast(0.0)
                 } ?: 0.0
-                binding.btnPayRemaining.visibility =
-                    if (loan.remainingAmount > nextDue + 0.5) View.VISIBLE else View.GONE
+                val showRemaining = loan.remainingAmount > nextDue + 0.5
+                val v = if (showRemaining) View.VISIBLE else View.GONE
+                binding.btnPayRemaining.visibility = v
+                binding.btnPayOtherRemaining.visibility = v
             }
         }
     }
 
-    private fun confirmPayRemaining() {
+    private fun confirmPayRemaining(requireOtherNumber: Boolean) {
         val amount = remainingAmount
         if (amount == null || amount <= 0.0) {
             Toast.makeText(this, R.string.pay_nothing_due, Toast.LENGTH_SHORT).show()
@@ -153,28 +164,30 @@ class LockScreenActivity : AppCompatActivity() {
             .setTitle(R.string.pay_remaining_confirm_title)
             .setMessage(getString(R.string.pay_remaining_confirm_msg, pretty))
             .setPositiveButton(getString(R.string.pay_remaining_confirm_ok, pretty)) { _, _ ->
-                startPayNow(amount)
+                startPayNow(amount, requireOtherNumber)
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
 
-    private fun startPayNow(amount: Double?) {
-        val typed = if (binding.editPayPhone.visibility == View.VISIBLE) {
-            binding.editPayPhone.text.toString().filter { it.isDigit() }
+    private fun startPayNow(amount: Double?, requireOtherNumber: Boolean) {
+        val phone = if (requireOtherNumber) {
+            val typed = binding.editPayPhone.text.toString().filter { it.isDigit() }
+            if (!isValidTzMobile(typed)) {
+                binding.editPayPhone.error = getString(R.string.lock_pay_other_invalid)
+                return
+            }
+            typed
         } else {
-            ""
-        }
-        if (binding.editPayPhone.visibility == View.VISIBLE && !isValidTzMobile(typed)) {
-            binding.editPayPhone.error = getString(R.string.lock_pay_other_invalid)
-            return
+            null
         }
         Toast.makeText(this, R.string.pay_now_starting, Toast.LENGTH_SHORT).show()
-        agent.payNow(amount = amount, phoneNumber = typed.ifEmpty { null }) { result ->
+        agent.payNow(amount = amount, phoneNumber = phone) { result ->
             result
                 .onSuccess {
                     Toast.makeText(this, R.string.pay_now_started, Toast.LENGTH_LONG).show()
                     AgentSync.requestImmediateSync(applicationContext)
+                    showPayOtherPanel(false)
                     loadPayoffState()
                 }
                 .onFailure {
