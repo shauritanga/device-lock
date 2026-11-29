@@ -12,8 +12,11 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.devicelock.agent.databinding.ActivityLockBinding
+import java.text.NumberFormat
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -33,6 +36,9 @@ class LockScreenActivity : AppCompatActivity() {
     private lateinit var controller: DeviceLockController
     private lateinit var agent: AgentManager
     private val leaving = AtomicBoolean(false)
+    private var remainingAmount: Double? = null
+    private var remainingCurrency: String = "TZS"
+    private val money = NumberFormat.getNumberInstance(Locale.US)
 
     private val poll = Handler(Looper.getMainLooper())
     private val pollRunnable = object : Runnable {
@@ -98,32 +104,9 @@ class LockScreenActivity : AppCompatActivity() {
             if (show) binding.editPayPhone.requestFocus() else binding.editPayPhone.text.clear()
         }
 
-        binding.btnPayNow.setOnClickListener {
-            val typed = if (binding.editPayPhone.visibility == View.VISIBLE) {
-                binding.editPayPhone.text.toString().filter { it.isDigit() }
-            } else {
-                ""
-            }
-            if (binding.editPayPhone.visibility == View.VISIBLE && !isValidTzMobile(typed)) {
-                binding.editPayPhone.error = getString(R.string.lock_pay_other_invalid)
-                return@setOnClickListener
-            }
-            Toast.makeText(this, R.string.pay_now_starting, Toast.LENGTH_SHORT).show()
-            agent.payNow(amount = null, phoneNumber = typed.ifEmpty { null }) { result ->
-                result
-                    .onSuccess {
-                        Toast.makeText(this, R.string.pay_now_started, Toast.LENGTH_LONG).show()
-                        AgentSync.requestImmediateSync(applicationContext)
-                    }
-                    .onFailure {
-                        Toast.makeText(
-                            this,
-                            "${getString(R.string.pay_now_failed)}: ${it.message}",
-                            Toast.LENGTH_LONG,
-                        ).show()
-                    }
-            }
-        }
+        binding.btnPayRemaining.visibility = View.GONE
+        binding.btnPayNow.setOnClickListener { startPayNow(amount = null) }
+        binding.btnPayRemaining.setOnClickListener { confirmPayRemaining() }
 
         // "I've paid" only asks the backend to re-check; it can NEVER unlock the
         // device locally. The device unlocks only when the backend confirms
@@ -132,6 +115,75 @@ class LockScreenActivity : AppCompatActivity() {
             AgentSync.requestImmediateSync(applicationContext)
             Toast.makeText(this, R.string.lock_check_payment_toast, Toast.LENGTH_SHORT)
                 .show()
+        }
+
+        loadPayoffState()
+    }
+
+    private fun loadPayoffState() {
+        agent.fetchCustomerSummary { result ->
+            result.onSuccess { outcome ->
+                val loan = outcome.summary.loan
+                if (loan == null || loan.remainingAmount <= 0.0) {
+                    remainingAmount = null
+                    binding.btnPayRemaining.visibility = View.GONE
+                    return@onSuccess
+                }
+                remainingAmount = loan.remainingAmount
+                remainingCurrency = loan.currency
+                val nextDue = outcome.summary.nextPayment?.let {
+                    (it.amount - it.amountPaid).coerceAtLeast(0.0)
+                } ?: 0.0
+                binding.btnPayRemaining.visibility =
+                    if (loan.remainingAmount > nextDue + 0.5) View.VISIBLE else View.GONE
+            }
+        }
+    }
+
+    private fun confirmPayRemaining() {
+        val amount = remainingAmount
+        if (amount == null || amount <= 0.0) {
+            Toast.makeText(this, R.string.pay_nothing_due, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val pretty = listOf(remainingCurrency, money.format(amount))
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
+        AlertDialog.Builder(this)
+            .setTitle(R.string.pay_remaining_confirm_title)
+            .setMessage(getString(R.string.pay_remaining_confirm_msg, pretty))
+            .setPositiveButton(getString(R.string.pay_remaining_confirm_ok, pretty)) { _, _ ->
+                startPayNow(amount)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun startPayNow(amount: Double?) {
+        val typed = if (binding.editPayPhone.visibility == View.VISIBLE) {
+            binding.editPayPhone.text.toString().filter { it.isDigit() }
+        } else {
+            ""
+        }
+        if (binding.editPayPhone.visibility == View.VISIBLE && !isValidTzMobile(typed)) {
+            binding.editPayPhone.error = getString(R.string.lock_pay_other_invalid)
+            return
+        }
+        Toast.makeText(this, R.string.pay_now_starting, Toast.LENGTH_SHORT).show()
+        agent.payNow(amount = amount, phoneNumber = typed.ifEmpty { null }) { result ->
+            result
+                .onSuccess {
+                    Toast.makeText(this, R.string.pay_now_started, Toast.LENGTH_LONG).show()
+                    AgentSync.requestImmediateSync(applicationContext)
+                    loadPayoffState()
+                }
+                .onFailure {
+                    Toast.makeText(
+                        this,
+                        "${getString(R.string.pay_now_failed)}: ${it.message}",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
         }
     }
 

@@ -52,13 +52,19 @@
     <string name="hint_not_owner">Not Device Owner yet. Provision via:\n adb shell dpm set-device-owner com.devicelock.agent/.LockAdminReceiver</string>
 
     <string name="action_refresh">Refresh status</string>
-    <string name="action_pay_now">Pay Now</string>
+    <string name="action_pay_now">Pay next installment</string>
+    <string name="action_pay_remaining">Pay remaining balance</string>
+    <string name="pay_remaining_confirm_title">Pay the full balance?</string>
+    <string name="pay_remaining_confirm_msg">This sends a mobile-money request for %1$s — everything still owed on this phone. After it clears, the loan is paid and the phone is released.</string>
+    <string name="pay_remaining_confirm_ok">Pay %1$s</string>
     <string name="lock_pay_other_number">Pay with a different number</string>
     <string name="lock_pay_other_hint">Mobile-money number, e.g. 0712 345 678</string>
     <string name="lock_pay_other_invalid">Enter a valid mobile-money number</string>
     <string name="pay_now_starting">Starting mobile money payment…</string>
     <string name="pay_now_started">Payment request sent. Confirm on your phone, then the device will update automatically.</string>
     <string name="pay_now_failed">Could not start payment</string>
+    <string name="pay_nothing_due">Nothing left to pay</string>
+    <string name="pay_no_loan">No active loan</string>
 
     <string name="staff_setup">Staff setup</string>
     <string name="hint_staff_pin">Staff PIN</string>
