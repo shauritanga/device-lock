@@ -183,6 +183,7 @@ enum PaymentMethod {
   MPESA
   TIGOPESA
   AIRTELMONEY
+  HALOPESA
   CARD
   BANK
   CASH

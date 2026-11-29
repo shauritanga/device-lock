@@ -226,7 +226,8 @@ export class PaymentsService {
         tenantId: loan.tenantId,
         loanId: loan.id,
         amount,
-        method: PaymentMethod.MPESA, // refined from the gateway channel on completion
+        // Best guess from the MSISDN until Snippe reports the real channel.
+        method: this.guessMethodFromPhone(dto.phoneNumber),
         status: PaymentStatus.PENDING,
         provider: 'SNIPPE',
         orderReference,
@@ -268,10 +269,14 @@ export class PaymentsService {
         where: { providerRef: res.reference },
         select: { id: true },
       });
+      const channelMethod = this.mapChannel(res.channel?.provider);
       if (existing) {
         await this.prisma.scoped.payment.update({
           where: { id: payment.id },
-          data: { status: PaymentStatus.FAILED },
+          data: {
+            status: PaymentStatus.FAILED,
+            ...(channelMethod ? { method: channelMethod } : {}),
+          },
         });
         throw new ConflictException(
           'A payment request for this phone and amount is already waiting for approval. Ask the customer to approve it, or wait for it to expire and try again.',
@@ -279,7 +284,10 @@ export class PaymentsService {
       }
       await this.prisma.scoped.payment.update({
         where: { id: payment.id },
-        data: { providerRef: res.reference },
+        data: {
+          providerRef: res.reference,
+          ...(channelMethod ? { method: channelMethod } : {}),
+        },
       });
       return { paymentId: payment.id, orderReference, status: res.status };
     } catch (e) {
@@ -376,9 +384,14 @@ export class PaymentsService {
     if (payment.status === PaymentStatus.CONFIRMED) return 'duplicate';
 
     if (outcome === 'failed') {
+      const channelMethod = this.mapChannel(snippe?.channel?.provider);
       await this.prisma.scoped.payment.update({
         where: { id: payment.id },
-        data: { status: PaymentStatus.FAILED, rawPayload: raw },
+        data: {
+          status: PaymentStatus.FAILED,
+          rawPayload: raw,
+          ...(channelMethod ? { method: channelMethod } : {}),
+        },
       });
       return 'failed';
     }
@@ -418,16 +431,33 @@ export class PaymentsService {
   /** Map a Snippe channel provider (e.g. "airtel", "mpesa", "mixx") to our PaymentMethod. */
   private mapChannel(provider?: string): PaymentMethod | undefined {
     if (!provider) return undefined;
-    const c = provider.toUpperCase();
-    if (c.includes('MPESA') || c.includes('M-PESA') || c.includes('VODACOM')) {
-      return PaymentMethod.MPESA;
-    }
+    const c = provider.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (c.includes('MPESA') || c.includes('VODACOM')) return PaymentMethod.MPESA;
     if (c.includes('TIGO') || c.includes('MIXX') || c.includes('YAS')) {
       return PaymentMethod.TIGOPESA;
     }
     if (c.includes('AIRTEL')) return PaymentMethod.AIRTELMONEY;
+    if (c.includes('HALO')) return PaymentMethod.HALOPESA;
     if (c.includes('CARD')) return PaymentMethod.CARD;
     return undefined;
+  }
+
+  /**
+   * Guess the wallet network from a Tanzanian MSISDN so pending/failed rows are
+   * not all labelled MPESA before Snippe reports the channel.
+   */
+  private guessMethodFromPhone(phone: string): PaymentMethod {
+    const d = phone.replace(/[^\d]/g, '');
+    const local = d.startsWith('255') && d.length >= 12 ? d.slice(3, 5) : d.startsWith('0') ? d.slice(1, 3) : d.slice(0, 2);
+    // Vodacom M-Pesa
+    if (['74', '75', '76'].includes(local)) return PaymentMethod.MPESA;
+    // Airtel Money
+    if (['68', '69', '78'].includes(local)) return PaymentMethod.AIRTELMONEY;
+    // Mixx by Yas (ex-Tigo)
+    if (['65', '67', '71'].includes(local)) return PaymentMethod.TIGOPESA;
+    // HaloPesa (Halotel)
+    if (local === '62') return PaymentMethod.HALOPESA;
+    return PaymentMethod.MPESA;
   }
 
   /** Apply a confirmed payment: rebuild allocations, then settle/unlock. */

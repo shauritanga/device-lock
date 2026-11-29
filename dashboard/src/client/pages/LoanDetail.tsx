@@ -216,9 +216,10 @@ export default function LoanDetail() {
             <Select value={method} onChange={(e) => setMethod(e.target.value)}>
               <option value="CASH">CASH — till / hand cash</option>
               <option value="BANK">BANK — bank transfer / deposit</option>
-              <option value="MPESA">MPESA — verified on phone</option>
-              <option value="TIGOPESA">TIGOPESA — verified on phone</option>
-              <option value="AIRTELMONEY">AIRTELMONEY — verified on phone</option>
+              <option value="MPESA">M-Pesa — verified on phone</option>
+              <option value="TIGOPESA">Mixx by Yas — verified on phone</option>
+              <option value="AIRTELMONEY">Airtel Money — verified on phone</option>
+              <option value="HALOPESA">HaloPesa — verified on phone</option>
               <option value="CARD">CARD — card payment</option>
             </Select>
           </Field>
@@ -279,9 +280,10 @@ export default function LoanDetail() {
               >
                 <option value="CASH">CASH — till / hand cash</option>
                 <option value="BANK">BANK — bank transfer / deposit</option>
-                <option value="MPESA">MPESA — verified on phone</option>
-                <option value="TIGOPESA">TIGOPESA — verified on phone</option>
-                <option value="AIRTELMONEY">AIRTELMONEY — verified on phone</option>
+                <option value="MPESA">M-Pesa — verified on phone</option>
+                <option value="TIGOPESA">Mixx by Yas — verified on phone</option>
+                <option value="AIRTELMONEY">Airtel Money — verified on phone</option>
+                <option value="HALOPESA">HaloPesa — verified on phone</option>
                 <option value="CARD">CARD — card payment</option>
               </Select>
             </Field>

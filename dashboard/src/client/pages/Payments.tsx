@@ -21,6 +21,7 @@ const METHOD_LABEL: Record<string, string> = {
   MPESA: 'M-Pesa',
   TIGOPESA: 'Mixx by Yas',
   AIRTELMONEY: 'Airtel Money',
+  HALOPESA: 'HaloPesa',
   CARD: 'Card',
   BANK: 'Bank',
   CASH: 'Cash',
