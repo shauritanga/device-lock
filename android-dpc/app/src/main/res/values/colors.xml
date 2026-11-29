@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_700">#0369A1</color>
+    <color name="brand_800">#075985</color>
+    <color name="brand_50">#F0F9FF</color>
+    <color name="brand_100">#E0F2FE</color>
+    <color name="ink_900">#0F172A</color>
+    <color name="ink_700">#334155</color>
+    <color name="ink_500">#64748B</color>
+    <color name="ink_200">#E2E8F0</color>
+    <color name="ink_100">#F1F5F9</color>
+    <color name="ink_50">#F8FAFC</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="page_bg">#F8FAFC</color>
+    <color name="danger_50">#FFF1F2</color>
+    <color name="danger_700">#BE123C</color>
+    <color name="ok_50">#ECFDF5</color>
+    <color name="ok_700">#047857</color>
+</resources>

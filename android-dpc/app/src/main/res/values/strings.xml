@@ -9,6 +9,13 @@
     <string name="nav_profile">Profile</string>
     <string name="nav_support">Support</string>
     <string name="action_notifications">Notifications</string>
+    <string name="home_remaining_label">Amount left</string>
+    <string name="home_next_label">Next payment</string>
+    <string name="home_no_loan">No active loan</string>
+    <string name="home_no_loan_detail">This phone is enrolled, but there is no installment plan yet.</string>
+    <string name="home_all_paid">All installments are paid</string>
+    <string name="home_paid_of">Paid %1$s of %2$s</string>
+    <string name="home_next_due">%1$s due %2$s</string>
     <string name="summary_loading">Loading account details…</string>
     <string name="summary_failed">Could not load account details</string>
     <string name="summary_not_enrolled">Device is not enrolled yet. Ask staff to enroll it from Support using the staff PIN.</string>

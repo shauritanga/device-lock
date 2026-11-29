@@ -272,22 +272,30 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (loan == null) {
-            binding.txtRemaining.text = "No active loan found"
-            binding.txtPaid.text = "This device is enrolled, but no installment plan is attached."
+            binding.txtRemaining.text = getString(R.string.home_no_loan)
+            binding.txtPaid.text = getString(R.string.home_no_loan_detail)
             binding.progressPaid.progress = 0
-            binding.txtNextPayment.text = "Next payment: not available"
+            binding.txtNextPayment.text = getString(R.string.home_all_paid)
             binding.btnPayNow.isEnabled = false
         } else {
-            binding.txtRemaining.text = "Remaining: ${formatMoney(loan.remainingAmount, loan.currency)}"
-            binding.txtPaid.text = "Paid: ${formatMoney(loan.paidAmount, loan.currency)} of ${formatMoney(loan.totalRepayable, loan.currency)}"
+            binding.txtRemaining.text = formatMoney(loan.remainingAmount, loan.currency)
+            binding.txtPaid.text = getString(
+                R.string.home_paid_of,
+                formatMoney(loan.paidAmount, loan.currency),
+                formatMoney(loan.totalRepayable, loan.currency),
+            )
             binding.progressPaid.progress = if (loan.totalRepayable <= 0.0) {
                 0
             } else {
                 ((loan.paidAmount / loan.totalRepayable) * 100).toInt().coerceIn(0, 100)
             }
             binding.txtNextPayment.text = summary.nextPayment?.let {
-                "Next payment: ${formatMoney(it.amount - it.amountPaid, loan.currency)} due ${formatApiDate(it.dueDate)} (${it.status})"
-            } ?: "All installments are paid."
+                getString(
+                    R.string.home_next_due,
+                    formatMoney(it.amount - it.amountPaid, loan.currency),
+                    formatApiDate(it.dueDate),
+                )
+            } ?: getString(R.string.home_all_paid)
             binding.btnPayNow.isEnabled = loan.remainingAmount > 0.0
         }
 
@@ -330,11 +338,11 @@ class MainActivity : AppCompatActivity() {
         binding.txtGreeting.text = greeting()
         binding.txtAppBarName.text = "Customer"
         binding.txtAvatar.text = "C"
-        binding.txtWelcome.text = "Hello"
-        binding.txtRemaining.text = "Account details unavailable"
-        binding.txtPaid.text = "Enroll this device to show installment information."
+        binding.txtWelcome.text = ""
+        binding.txtRemaining.text = "—"
+        binding.txtPaid.text = message
         binding.progressPaid.progress = 0
-        binding.txtNextPayment.text = "Next payment: not available"
+        binding.txtNextPayment.text = "—"
         binding.btnPayNow.isEnabled = false
         binding.txtInstallments.text = "Installments\nNot available"
         binding.txtRecentPayments.text = "Recent payments\nNot available"

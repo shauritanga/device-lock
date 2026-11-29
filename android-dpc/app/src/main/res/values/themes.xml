@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.DeviceLock" parent="Theme.Material3.DayNight" />
+    <style name="Theme.DeviceLock" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/brand_700</item>
+        <item name="colorOnPrimary">@color/surface</item>
+        <item name="android:statusBarColor">@color/page_bg</item>
+        <item name="android:navigationBarColor">@color/surface</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">@color/page_bg</item>
+    </style>
 
     <!-- Fullscreen, no action bar, for the kiosk lock screen -->
     <style name="Theme.DeviceLock.Lock" parent="Theme.Material3.DayNight.NoActionBar">
