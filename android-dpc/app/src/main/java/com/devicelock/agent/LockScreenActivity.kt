@@ -96,6 +96,10 @@ class LockScreenActivity : AppCompatActivity() {
         // Company helpline for payment and account questions.
         binding.btnSupport.setOnClickListener { dial(BuildConfig.SUPPORT_PHONE) }
 
+        // Wi‑Fi / mobile data — kiosk blocks the status bar, so this is how a
+        // locked customer gets back online to pay or confirm a payment.
+        binding.btnNetwork.setOnClickListener { openNetworkSettings() }
+
         binding.btnPayRemaining.visibility = View.GONE
         binding.btnPayOtherRemaining.visibility = View.GONE
         binding.btnPayNow.setOnClickListener { startPayNow(amount = null, requireOtherNumber = false) }
@@ -114,7 +118,21 @@ class LockScreenActivity : AppCompatActivity() {
                 .show()
         }
 
+        // Phones locked on an older build need Settings re-whitelisted once.
+        controller.ensureLockTaskPackages()
         loadPayoffState()
+    }
+
+    private fun openNetworkSettings() {
+        controller.ensureLockTaskPackages()
+        for (intent in controller.networkSettingsIntents()) {
+            val opened = runCatching {
+                startActivity(intent)
+                true
+            }.getOrDefault(false)
+            if (opened) return
+        }
+        Toast.makeText(this, R.string.lock_network_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showPayOtherPanel(show: Boolean) {
@@ -238,6 +256,10 @@ class LockScreenActivity : AppCompatActivity() {
             return
         }
         controller.markLockScreenShown()
+        controller.ensureLockTaskPackages()
+        // Coming back from Wi‑Fi settings: push a check-in so Unlock / "Lock
+        // pending" can settle as soon as data is up.
+        AgentSync.requestImmediateSync(applicationContext)
         poll.removeCallbacks(pollRunnable)
         poll.postDelayed(pollRunnable, POLL_INTERVAL_MS)
     }

@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.UserManager
+import android.provider.Settings
 import android.telecom.TelecomManager
 import android.util.Log
 
@@ -227,16 +228,61 @@ class DeviceLockController(private val context: Context) {
      * because the loan is still outstanding.
      */
     /**
-     * Packages allowed to run while the kiosk is active: this app, plus the
-     * device's default dialer so emergency/support calls remain possible.
+     * Packages allowed to run while the kiosk is active: this app, the default
+     * dialer (emergency/support calls), and network Settings so a locked
+     * customer can turn Wi‑Fi or mobile data back on.
      */
     private fun lockTaskPackages(): Array<String> {
         val dialer = runCatching {
             (context.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager)
                 ?.defaultDialerPackage
         }.getOrNull()
-        return listOfNotNull(context.packageName, dialer).distinct().toTypedArray()
+        return (listOfNotNull(context.packageName, dialer) + networkSettingsPackages())
+            .distinct()
+            .toTypedArray()
     }
+
+    /**
+     * Re-apply the kiosk allow-list. Needed for phones that locked on an older
+     * build before Settings was whitelisted — otherwise the network button
+     * cannot open Wi‑Fi settings.
+     */
+    fun ensureLockTaskPackages() {
+        if (!isDeviceOwner() || !isLocked()) return
+        runCatching { dpm.setLockTaskPackages(admin, lockTaskPackages()) }
+            .onFailure { Log.w(TAG, "setLockTaskPackages failed", it) }
+    }
+
+    /** Packages that handle Wi‑Fi / mobile-data settings on this OEM. */
+    fun networkSettingsPackages(): List<String> {
+        val intents = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                add(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY))
+                add(Intent(Settings.Panel.ACTION_WIFI))
+            }
+            add(Intent(Settings.ACTION_WIFI_SETTINGS))
+            add(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+            add(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS))
+        }
+        val resolved = intents.mapNotNull { intent ->
+            context.packageManager
+                .resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+                ?.activityInfo
+                ?.packageName
+        }
+        return (resolved + "com.android.settings").distinct()
+    }
+
+    /** Intents to try, in order, when the lock screen asks to open network settings. */
+    fun networkSettingsIntents(): List<Intent> = buildList {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            add(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY))
+            add(Intent(Settings.Panel.ACTION_WIFI))
+        }
+        add(Intent(Settings.ACTION_WIFI_SETTINGS))
+        add(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+        add(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS))
+    }.map { it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
 
     fun unlock() {
         require(isDeviceOwner()) { "Not device owner" }
