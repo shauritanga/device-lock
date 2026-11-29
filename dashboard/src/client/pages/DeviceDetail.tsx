@@ -179,6 +179,8 @@ export default function DeviceDetail() {
   const busy = lock.isPending || unlock.isPending;
   const canLock = device.status === 'ACTIVE' || device.status === 'DEFAULTED';
   const canUnlock = device.status === 'LOCKED';
+  const lockToggleAction = canUnlock ? 'unlock' : 'lock';
+  const canToggleLock = canLock || canUnlock;
 
   return (
     <div className="space-y-6">
@@ -275,8 +277,19 @@ export default function DeviceDetail() {
           </div>
           <div className={isAgent ? 'hidden' : 'flex gap-2'}>
             <Button
-              variant="danger"
+              variant={lockToggleAction === 'unlock' ? 'secondary' : 'danger'}
               onClick={async () => {
+                if (lockToggleAction === 'unlock') {
+                  if (
+                    await confirm({
+                      title: 'Unlock this phone?',
+                      message: 'The phone returns to normal use for the customer.',
+                      confirmLabel: 'Unlock phone',
+                    })
+                  )
+                    unlock.mutate();
+                  return;
+                }
                 if (
                   await confirm({
                     title: 'Lock this phone?',
@@ -287,37 +300,23 @@ export default function DeviceDetail() {
                 )
                   lock.mutate();
               }}
-              disabled={busy || !canLock}
-              title={canLock ? 'Lock this phone now' : 'Only an active phone can be locked'}
+              disabled={busy || !canToggleLock}
+              title={
+                canUnlock
+                  ? 'Unlock this phone now'
+                  : canLock
+                    ? 'Lock this phone now'
+                    : 'Only an active phone can be locked, and only a locked phone can be unlocked'
+              }
             >
-              {lock.isPending ? (
+              {busy ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
+              ) : lockToggleAction === 'unlock' ? (
+                <Unlock className="h-4 w-4" />
               ) : (
                 <Lock className="h-4 w-4" />
               )}
-              {lock.isPending ? 'Sending…' : 'Lock'}
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={async () => {
-                if (
-                  await confirm({
-                    title: 'Unlock this phone?',
-                    message: 'The phone returns to normal use for the customer.',
-                    confirmLabel: 'Unlock phone',
-                  })
-                )
-                  unlock.mutate();
-              }}
-              disabled={busy || !canUnlock}
-              title={canUnlock ? 'Unlock this phone now' : 'Only a locked phone can be unlocked'}
-            >
-              {unlock.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Unlock className="h-4 w-4" />
-              )}
-              {unlock.isPending ? 'Sending…' : 'Unlock'}
+              {busy ? 'Sending…' : lockToggleAction === 'unlock' ? 'Unlock' : 'Lock'}
             </Button>
           </div>
         </div>
