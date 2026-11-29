@@ -179,13 +179,15 @@
                     android:layout_height="52dp"
                     android:layout_marginTop="20dp"
                     android:background="@drawable/bg_button_primary"
+                    android:backgroundTint="@null"
                     android:elevation="0dp"
                     android:stateListAnimator="@null"
                     android:text="@string/action_pay_now"
                     android:textAllCaps="false"
                     android:textColor="@color/surface"
                     android:textSize="16sp"
-                    android:textStyle="bold" />
+                    android:textStyle="bold"
+                    app:backgroundTint="@null" />
 
                 <Button
                     android:id="@+id/btnPayRemaining"
@@ -193,6 +195,7 @@
                     android:layout_height="52dp"
                     android:layout_marginTop="10dp"
                     android:background="@drawable/bg_button_secondary"
+                    android:backgroundTint="@null"
                     android:elevation="0dp"
                     android:stateListAnimator="@null"
                     android:text="@string/action_pay_remaining"
@@ -200,7 +203,8 @@
                     android:textColor="@color/brand_700"
                     android:textSize="16sp"
                     android:textStyle="bold"
-                    android:visibility="gone" />
+                    android:visibility="gone"
+                    app:backgroundTint="@null" />
 
                 <TextView
                     android:id="@+id/btnPayOtherNumber"
