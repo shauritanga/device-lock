@@ -5,10 +5,14 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.LayoutInflater
 import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import com.devicelock.agent.databinding.ActivityMainBinding
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -62,6 +66,7 @@ class MainActivity : AppCompatActivity() {
         binding.btnDebugRelease.setOnClickListener { requestDebugRelease() }
         binding.btnNotifications.setOnClickListener { toast("No new notifications") }
         binding.btnPayNow.setOnClickListener { payNowFromSummary() }
+        binding.btnCallSupport.setOnClickListener { dialSupport() }
         // Optionally pay from another wallet (a relative's, a different SIM). The
         // payment still counts toward this device's loan.
         binding.btnPayOtherNumber.setOnClickListener {
@@ -201,9 +206,9 @@ class MainActivity : AppCompatActivity() {
         val enrolled = agent.isEnrolled()
         val released = agent.isReleased()
         binding.btnUninstall.visibility = if (released) View.VISIBLE else View.GONE
+        binding.txtReleasedNotice.visibility = if (released) View.VISIBLE else View.GONE
 
-        // Managed notice when enrolled; staff actions (once PIN-unlocked) switch
-        // between enroll (pre-enrollment) and release (enrolled).
+        // Staff diagnostics only — never on the customer Home screen.
         binding.txtAgent.visibility = if (enrolled || released) View.VISIBLE else View.GONE
         if (enrolled) {
             binding.txtAgent.text = getString(R.string.managed_notice, agent.deviceId())
@@ -225,10 +230,7 @@ class MainActivity : AppCompatActivity() {
             val owner = runCatching { controller.isDeviceOwner() }.getOrDefault(false)
             runOnUiThread {
                 if (isFinishing) return@runOnUiThread
-                if (summary != null) {
-                    binding.txtStatus.text = summary
-                    binding.txtLockStatus.text = summary
-                }
+                if (summary != null) binding.txtStatus.text = summary
                 binding.txtHint.text = when {
                     released -> getString(R.string.released_notice)
                     owner -> getString(R.string.hint_ready)
@@ -299,37 +301,9 @@ class MainActivity : AppCompatActivity() {
             binding.btnPayNow.isEnabled = loan.remainingAmount > 0.0
         }
 
-        binding.txtInstallments.text = buildString {
-            appendLine("Installments")
-            if (summary.installments.isEmpty()) append("No installments found")
-            summary.installments.forEach {
-                appendLine(
-                    "${if (it.sequence == 0) "Deposit" else "#${it.sequence}"}  ${formatApiDate(it.dueDate)}  ${formatMoney(it.amount, loan?.currency ?: "")}  ${it.status}",
-                )
-            }
-        }
-        binding.txtRecentPayments.text = buildString {
-            appendLine("Recent payments")
-            if (summary.recentPayments.isEmpty()) append("No payments yet")
-            summary.recentPayments.forEach {
-                appendLine(
-                    "${formatApiDate(it.receivedAt)}  ${formatMoney(it.amount, loan?.currency ?: "")}  ${it.method}  ${it.status}",
-                )
-            }
-        }
-        binding.txtProfile.text = buildString {
-            appendLine("Profile")
-            appendLine("Name: ${summary.customer?.fullName ?: "Not available"}")
-            appendLine("Phone: ${summary.customer?.phone ?: "Not available"}")
-            summary.customer?.nationalId?.let { appendLine("National ID: $it") }
-            summary.customer?.address?.let { appendLine("Address: $it") }
-            appendLine()
-            appendLine("Device")
-            appendLine("Model: ${listOfNotNull(summary.device.make, summary.device.model).joinToString(" ").ifBlank { "Not available" }}")
-            appendLine("IMEI/ID: ${summary.device.imei}")
-            summary.device.serialNumber?.let { appendLine("Serial: $it") }
-            appendLine("Status: ${summary.device.status}")
-        }
+        renderInstallments(summary.installments, loan?.currency ?: "")
+        renderRecentPayments(summary.recentPayments, loan?.currency ?: "")
+        renderProfile(summary)
     }
 
     private fun renderNoSummary(message: String) {
@@ -344,9 +318,174 @@ class MainActivity : AppCompatActivity() {
         binding.progressPaid.progress = 0
         binding.txtNextPayment.text = "—"
         binding.btnPayNow.isEnabled = false
-        binding.txtInstallments.text = "Installments\nNot available"
-        binding.txtRecentPayments.text = "Recent payments\nNot available"
-        binding.txtProfile.text = "Profile\nNot available"
+        clearList(binding.listInstallments, binding.emptyInstallments, getString(R.string.payments_no_installments))
+        clearList(binding.listRecentPayments, binding.emptyRecentPayments, getString(R.string.payments_no_recent))
+        binding.listProfileCustomer.removeAllViews()
+        binding.listProfileDevice.removeAllViews()
+        addProfileField(binding.listProfileCustomer, getString(R.string.profile_name), getString(R.string.profile_unavailable))
+        addProfileField(binding.listProfileDevice, getString(R.string.profile_model), getString(R.string.profile_unavailable))
+    }
+
+    private fun renderInstallments(items: List<BuyerInstallment>, currency: String) {
+        val list = binding.listInstallments
+        list.removeAllViews()
+        if (items.isEmpty()) {
+            list.visibility = View.GONE
+            binding.emptyInstallments.visibility = View.VISIBLE
+            return
+        }
+        binding.emptyInstallments.visibility = View.GONE
+        list.visibility = View.VISIBLE
+        items.forEach { item ->
+            val title = if (item.sequence == 0) {
+                getString(R.string.payments_deposit)
+            } else {
+                getString(R.string.payments_installment_n, item.sequence)
+            }
+            val subtitle = getString(
+                R.string.payments_due_on,
+                formatApiDate(item.dueDate),
+                formatMoney(item.amount, currency),
+            )
+            addListRow(list, title, subtitle, friendlyStatus(item.status), statusStyle(item.status))
+        }
+    }
+
+    private fun renderRecentPayments(items: List<BuyerPayment>, currency: String) {
+        val list = binding.listRecentPayments
+        list.removeAllViews()
+        if (items.isEmpty()) {
+            list.visibility = View.GONE
+            binding.emptyRecentPayments.visibility = View.VISIBLE
+            return
+        }
+        binding.emptyRecentPayments.visibility = View.GONE
+        list.visibility = View.VISIBLE
+        items.forEach { item ->
+            addListRow(
+                list,
+                formatMoney(item.amount, currency),
+                getString(
+                    R.string.payments_received_on,
+                    formatApiDate(item.receivedAt),
+                    friendlyMethod(item.method),
+                ),
+                friendlyStatus(item.status),
+                statusStyle(item.status),
+            )
+        }
+    }
+
+    private fun renderProfile(summary: BuyerSummary) {
+        binding.listProfileCustomer.removeAllViews()
+        binding.listProfileDevice.removeAllViews()
+        val customer = summary.customer
+        addProfileField(
+            binding.listProfileCustomer,
+            getString(R.string.profile_name),
+            customer?.fullName?.takeIf { it.isNotBlank() } ?: getString(R.string.profile_unavailable),
+        )
+        addProfileField(
+            binding.listProfileCustomer,
+            getString(R.string.profile_mobile),
+            customer?.phone?.takeIf { it.isNotBlank() } ?: getString(R.string.profile_unavailable),
+        )
+        customer?.nationalId?.takeIf { it.isNotBlank() }?.let {
+            addProfileField(binding.listProfileCustomer, getString(R.string.profile_national_id), it)
+        }
+        customer?.address?.takeIf { it.isNotBlank() }?.let {
+            addProfileField(binding.listProfileCustomer, getString(R.string.profile_address), it)
+        }
+
+        val model = listOfNotNull(summary.device.make, summary.device.model)
+            .joinToString(" ")
+            .ifBlank { getString(R.string.profile_unavailable) }
+        addProfileField(binding.listProfileDevice, getString(R.string.profile_model), model)
+        addProfileField(binding.listProfileDevice, getString(R.string.profile_imei), summary.device.imei)
+        summary.device.serialNumber?.takeIf { it.isNotBlank() }?.let {
+            addProfileField(binding.listProfileDevice, getString(R.string.profile_serial), it)
+        }
+        addProfileField(
+            binding.listProfileDevice,
+            getString(R.string.profile_account_status),
+            friendlyDeviceStatus(summary.device.status),
+        )
+    }
+
+    private fun clearList(list: LinearLayout, empty: TextView, emptyText: String) {
+        list.removeAllViews()
+        list.visibility = View.GONE
+        empty.text = emptyText
+        empty.visibility = View.VISIBLE
+    }
+
+    private fun addListRow(
+        parent: LinearLayout,
+        title: String,
+        subtitle: String,
+        status: String,
+        style: Pair<Int, Int>,
+    ) {
+        val row = LayoutInflater.from(this).inflate(R.layout.item_list_row, parent, false)
+        row.findViewById<TextView>(R.id.txtRowTitle).text = title
+        row.findViewById<TextView>(R.id.txtRowSubtitle).text = subtitle
+        val statusView = row.findViewById<TextView>(R.id.txtRowStatus)
+        statusView.text = status
+        statusView.setBackgroundResource(style.first)
+        statusView.setTextColor(ContextCompat.getColor(this, style.second))
+        parent.addView(row)
+    }
+
+    private fun addProfileField(parent: LinearLayout, label: String, value: String) {
+        val row = LayoutInflater.from(this).inflate(R.layout.item_profile_field, parent, false)
+        row.findViewById<TextView>(R.id.txtFieldLabel).text = label
+        row.findViewById<TextView>(R.id.txtFieldValue).text = value
+        parent.addView(row)
+    }
+
+    private fun statusStyle(status: String): Pair<Int, Int> = when (status.uppercase(Locale.US)) {
+        "PAID", "CONFIRMED", "COMPLETED", "WAIVED" -> R.drawable.bg_status_paid to R.color.ok_700
+        "OVERDUE", "FAILED", "LOCKED" -> R.drawable.bg_status_overdue to R.color.danger_700
+        else -> R.drawable.bg_status_due to R.color.ink_700
+    }
+
+    private fun friendlyStatus(status: String): String = when (status.uppercase(Locale.US)) {
+        "PAID" -> "Paid"
+        "PENDING" -> "Due"
+        "OVERDUE" -> "Overdue"
+        "WAIVED" -> "Waived"
+        "CONFIRMED" -> "Confirmed"
+        "FAILED" -> "Failed"
+        "COMPLETED" -> "Done"
+        else -> status.replace('_', ' ').lowercase(Locale.US)
+            .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.US) else it.toString() }
+    }
+
+    private fun friendlyMethod(method: String): String = when (method.uppercase(Locale.US)) {
+        "MPESA" -> "M-Pesa"
+        "TIGOPESA" -> "Mixx by Yas"
+        "AIRTELMONEY" -> "Airtel Money"
+        "HALOPESA" -> "HaloPesa"
+        "CASH" -> "Cash"
+        "BANK" -> "Bank"
+        "CARD" -> "Card"
+        else -> method.replace('_', ' ')
+    }
+
+    private fun friendlyDeviceStatus(status: String): String = when (status.uppercase(Locale.US)) {
+        "ACTIVE" -> "Active"
+        "LOCKED" -> "Locked"
+        "RELEASED" -> "Released"
+        "PENDING_ENROLLMENT" -> "Setting up"
+        "DEFAULTED" -> "Defaulted"
+        else -> friendlyStatus(status)
+    }
+
+    private fun dialSupport() {
+        val number = BuildConfig.SUPPORT_PHONE
+        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))
+        runCatching { startActivity(intent) }
+            .onFailure { toast(getString(R.string.lock_call_failed, number)) }
     }
 
     private fun formatMoney(amount: Double, currency: String): String =

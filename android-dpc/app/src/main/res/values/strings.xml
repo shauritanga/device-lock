@@ -19,11 +19,37 @@
     <string name="summary_loading">Loading account details…</string>
     <string name="summary_failed">Could not load account details</string>
     <string name="summary_not_enrolled">Device is not enrolled yet. Ask staff to enroll it from Support using the staff PIN.</string>
-    <string name="payments_title">Installments and payments</string>
-    <string name="support_body">For payment questions or help with this device, contact the shop or agent who sold you the phone. Your payment information on this app is read-only and updates after confirmed payments.</string>
+    <string name="payments_title">Payments</string>
+    <string name="payments_subtitle">Your installment schedule and recent mobile-money payments.</string>
+    <string name="payments_schedule">Schedule</string>
+    <string name="payments_recent">Recent payments</string>
+    <string name="payments_no_installments">No installments on this account yet.</string>
+    <string name="payments_no_recent">No payments recorded yet.</string>
+    <string name="payments_deposit">Deposit</string>
+    <string name="payments_installment_n">Installment %1$d</string>
+    <string name="payments_due_on">Due %1$s · %2$s</string>
+    <string name="payments_received_on">%1$s · %2$s</string>
 
-    <string name="hint_ready">This device is managed by your provider. Lock status is controlled remotely.</string>
-    <string name="hint_not_owner">Not the Device Owner yet. Provision via:\n adb shell dpm set-device-owner com.devicelock.agent/.LockAdminReceiver</string>
+    <string name="profile_subtitle">Your account and phone details.</string>
+    <string name="profile_customer">Your details</string>
+    <string name="profile_phone">This phone</string>
+    <string name="profile_name">Name</string>
+    <string name="profile_mobile">Mobile money number</string>
+    <string name="profile_national_id">National ID</string>
+    <string name="profile_address">Address</string>
+    <string name="profile_model">Model</string>
+    <string name="profile_imei">IMEI</string>
+    <string name="profile_serial">Serial</string>
+    <string name="profile_account_status">Account status</string>
+    <string name="profile_unavailable">Not available</string>
+
+    <string name="support_subtitle">We\'re here if you need help with payments or this phone.</string>
+    <string name="support_body">For payment questions or help with this phone, call Linda support or contact the shop that sold you the phone. Your balance updates automatically after a confirmed mobile-money payment.</string>
+    <string name="support_call">Call Linda support</string>
+    <string name="staff_setup_hint">For shop staff only. Customers can ignore this section.</string>
+
+    <string name="hint_ready">Device Owner is active. Lock and unlock are controlled from Linda.</string>
+    <string name="hint_not_owner">Not Device Owner yet. Provision via:\n adb shell dpm set-device-owner com.devicelock.agent/.LockAdminReceiver</string>
 
     <string name="action_refresh">Refresh status</string>
     <string name="action_pay_now">Pay Now</string>

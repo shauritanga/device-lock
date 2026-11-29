@@ -215,13 +215,6 @@
                     android:textSize="15sp"
                     android:visibility="gone" />
 
-                <TextView
-                    android:id="@+id/txtLockStatus"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="18dp"
-                    android:textColor="@color/ink_500"
-                    android:textSize="12sp" />
             </LinearLayout>
 
             <!-- ===================== PAYMENTS ===================== -->
@@ -241,26 +234,78 @@
                     android:textStyle="bold" />
 
                 <TextView
-                    android:id="@+id/txtInstallments"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:background="@drawable/bg_card"
-                    android:lineSpacingExtra="4dp"
-                    android:padding="16dp"
-                    android:textColor="@color/ink_700"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/payments_subtitle"
+                    android:textColor="@color/ink_500"
                     android:textSize="14sp" />
 
                 <TextView
-                    android:id="@+id/txtRecentPayments"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="20dp"
+                    android:text="@string/payments_schedule"
+                    android:textAllCaps="true"
+                    android:textColor="@color/ink_500"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.06" />
+
+                <LinearLayout
+                    android:id="@+id/listInstallments"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
                     android:background="@drawable/bg_card"
-                    android:lineSpacingExtra="4dp"
+                    android:orientation="vertical"
+                    android:showDividers="middle"
+                    android:divider="@drawable/bg_row_divider" />
+
+                <TextView
+                    android:id="@+id/emptyInstallments"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_card"
                     android:padding="16dp"
-                    android:textColor="@color/ink_700"
-                    android:textSize="14sp" />
+                    android:text="@string/payments_no_installments"
+                    android:textColor="@color/ink_500"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:text="@string/payments_recent"
+                    android:textAllCaps="true"
+                    android:textColor="@color/ink_500"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.06" />
+
+                <LinearLayout
+                    android:id="@+id/listRecentPayments"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical"
+                    android:showDividers="middle"
+                    android:divider="@drawable/bg_row_divider" />
+
+                <TextView
+                    android:id="@+id/emptyRecentPayments"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_card"
+                    android:padding="16dp"
+                    android:text="@string/payments_no_recent"
+                    android:textColor="@color/ink_500"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <!-- ===================== PROFILE ===================== -->
@@ -280,15 +325,54 @@
                     android:textStyle="bold" />
 
                 <TextView
-                    android:id="@+id/txtProfile"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:background="@drawable/bg_card"
-                    android:lineSpacingExtra="4dp"
-                    android:padding="16dp"
-                    android:textColor="@color/ink_700"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/profile_subtitle"
+                    android:textColor="@color/ink_500"
                     android:textSize="14sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:text="@string/profile_customer"
+                    android:textAllCaps="true"
+                    android:textColor="@color/ink_500"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.06" />
+
+                <LinearLayout
+                    android:id="@+id/listProfileCustomer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical"
+                    android:showDividers="middle"
+                    android:divider="@drawable/bg_row_divider" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:text="@string/profile_phone"
+                    android:textAllCaps="true"
+                    android:textColor="@color/ink_500"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.06" />
+
+                <LinearLayout
+                    android:id="@+id/listProfileDevice"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical"
+                    android:showDividers="middle"
+                    android:divider="@drawable/bg_row_divider" />
             </LinearLayout>
 
             <!-- ===================== SUPPORT ===================== -->
@@ -308,144 +392,195 @@
                     android:textStyle="bold" />
 
                 <TextView
-                    android:id="@+id/txtSupport"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:background="@drawable/bg_card"
-                    android:lineSpacingExtra="4dp"
-                    android:padding="16dp"
-                    android:text="@string/support_body"
-                    android:textColor="@color/ink_700"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/support_subtitle"
+                    android:textColor="@color/ink_500"
                     android:textSize="14sp" />
 
                 <TextView
-                    android:id="@+id/txtHint"
+                    android:id="@+id/txtSupport"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:textColor="@color/ink_500"
-                    android:textSize="13sp" />
+                    android:layout_marginTop="16dp"
+                    android:background="@drawable/bg_card"
+                    android:lineSpacingExtra="4dp"
+                    android:padding="18dp"
+                    android:text="@string/support_body"
+                    android:textColor="@color/ink_700"
+                    android:textSize="15sp" />
+
+                <Button
+                    android:id="@+id/btnCallSupport"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/bg_button_primary"
+                    android:elevation="0dp"
+                    android:stateListAnimator="@null"
+                    android:text="@string/support_call"
+                    android:textAllCaps="false"
+                    android:textColor="@color/surface"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
 
                 <TextView
-                    android:id="@+id/txtStatus"
+                    android:id="@+id/txtReleasedNotice"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:background="@drawable/bg_card"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/bg_card_brand"
                     android:padding="16dp"
-                    android:textColor="@color/ink_700"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/txtAgent"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:background="@drawable/bg_card"
-                    android:padding="16dp"
-                    android:textColor="@color/ink_700"
-                    android:textSize="13sp"
+                    android:text="@string/released_notice"
+                    android:textColor="@color/brand_800"
+                    android:textSize="14sp"
                     android:visibility="gone" />
 
                 <Button
                     android:id="@+id/btnUninstall"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="10dp"
                     android:text="@string/action_uninstall"
                     android:textAllCaps="false"
                     android:visibility="gone" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="28dp"
-                    android:text="@string/staff_setup"
-                    android:textColor="@color/ink_900"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
-
-                <EditText
-                    android:id="@+id/inputPin"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:background="@drawable/bg_input"
-                    android:hint="@string/hint_staff_pin"
-                    android:inputType="numberPassword"
-                    android:textColor="@color/ink_900"
-                    android:textColorHint="@color/ink_500"
-                    android:textSize="14sp" />
-
-                <Button
-                    android:id="@+id/btnStaffUnlock"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="@string/action_staff_unlock"
-                    android:textAllCaps="false" />
-
                 <LinearLayout
-                    android:id="@+id/staffActions"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="32dp"
+                    android:background="@drawable/bg_card"
                     android:orientation="vertical"
-                    android:visibility="gone">
+                    android:padding="16dp">
 
-                    <LinearLayout
-                        android:id="@+id/enrollGroup"
+                    <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical">
+                        android:text="@string/staff_setup"
+                        android:textColor="@color/ink_900"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
 
-                        <EditText
-                            android:id="@+id/inputEnrollToken"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
-                            android:background="@drawable/bg_input"
-                            android:hint="@string/hint_enroll_token"
-                            android:inputType="text"
-                            android:textColor="@color/ink_900"
-                            android:textColorHint="@color/ink_500"
-                            android:textSize="13sp" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/staff_setup_hint"
+                        android:textColor="@color/ink_500"
+                        android:textSize="13sp" />
 
-                        <Button
-                            android:id="@+id/btnEnroll"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:text="@string/action_enroll"
-                            android:textAllCaps="false" />
-                    </LinearLayout>
-
-                    <Button
-                        android:id="@+id/btnRelease"
+                    <EditText
+                        android:id="@+id/inputPin"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:text="@string/action_release"
-                        android:textAllCaps="false"
-                        android:visibility="gone" />
+                        android:background="@drawable/bg_input"
+                        android:hint="@string/hint_staff_pin"
+                        android:inputType="numberPassword"
+                        android:textColor="@color/ink_900"
+                        android:textColorHint="@color/ink_500"
+                        android:textSize="14sp" />
 
                     <Button
-                        android:id="@+id/btnDebugRelease"
+                        android:id="@+id/btnStaffUnlock"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:text="@string/action_debug_release"
-                        android:textAllCaps="false"
-                        android:visibility="gone" />
-                </LinearLayout>
+                        android:text="@string/action_staff_unlock"
+                        android:textAllCaps="false" />
 
-                <Button
-                    android:id="@+id/btnRefresh"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:text="@string/action_refresh"
-                    android:textAllCaps="false" />
+                    <LinearLayout
+                        android:id="@+id/staffActions"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <LinearLayout
+                            android:id="@+id/enrollGroup"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical">
+
+                            <EditText
+                                android:id="@+id/inputEnrollToken"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp"
+                                android:background="@drawable/bg_input"
+                                android:hint="@string/hint_enroll_token"
+                                android:inputType="text"
+                                android:textColor="@color/ink_900"
+                                android:textColorHint="@color/ink_500"
+                                android:textSize="13sp" />
+
+                            <Button
+                                android:id="@+id/btnEnroll"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:text="@string/action_enroll"
+                                android:textAllCaps="false" />
+                        </LinearLayout>
+
+                        <Button
+                            android:id="@+id/btnRelease"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:text="@string/action_release"
+                            android:textAllCaps="false"
+                            android:visibility="gone" />
+
+                        <Button
+                            android:id="@+id/btnDebugRelease"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="@string/action_debug_release"
+                            android:textAllCaps="false"
+                            android:visibility="gone" />
+
+                        <Button
+                            android:id="@+id/btnRefresh"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:text="@string/action_refresh"
+                            android:textAllCaps="false" />
+
+                        <!-- Staff-only diagnostics; never shown to the customer. -->
+                        <TextView
+                            android:id="@+id/txtHint"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:textColor="@color/ink_500"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/txtStatus"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:background="@color/ink_50"
+                            android:padding="12dp"
+                            android:textColor="@color/ink_700"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/txtAgent"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:background="@color/ink_50"
+                            android:padding="12dp"
+                            android:textColor="@color/ink_700"
+                            android:textSize="12sp"
+                            android:visibility="gone" />
+                    </LinearLayout>
+                </LinearLayout>
 
             </LinearLayout>
 
