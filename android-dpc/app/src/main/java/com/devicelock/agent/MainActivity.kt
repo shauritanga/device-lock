@@ -51,7 +51,8 @@ class MainActivity : AppCompatActivity() {
 
         controller = DeviceLockController(this)
         agent = AgentManager(this)
-        AgentMessagingService.refreshToken(applicationContext)
+        // Best-effort FCM; must never crash the account screen if Firebase is missing.
+        runCatching { AgentMessagingService.refreshToken(applicationContext) }
 
         binding.btnRefresh.setOnClickListener { refreshStatus() }
         binding.btnStaffUnlock.setOnClickListener { unlockStaff() }

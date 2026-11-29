@@ -35,12 +35,17 @@ class AgentMessagingService : FirebaseMessagingService() {
 
     companion object {
         fun refreshToken(context: Context) {
-            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
-                val store = AgentStore(context.applicationContext)
-                store.fcmToken = token
-                if (store.isEnrolled) {
-                    AgentSync.requestImmediateSync(context.applicationContext)
-                }
+            // Without google-services.json (or if Firebase failed to init) this
+            // throws IllegalStateException and used to crash MainActivity on open.
+            runCatching {
+                FirebaseMessaging.getInstance().token
+                    .addOnSuccessListener { token ->
+                        val store = AgentStore(context.applicationContext)
+                        store.fcmToken = token
+                        if (store.isEnrolled) {
+                            AgentSync.requestImmediateSync(context.applicationContext)
+                        }
+                    }
             }
         }
     }

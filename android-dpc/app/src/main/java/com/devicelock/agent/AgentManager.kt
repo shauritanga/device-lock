@@ -257,14 +257,31 @@ class AgentManager(context: Context) {
     }
 
     fun handleSmsCommand(message: String): Boolean {
-        val parsed = parseSmsCommand(message) ?: return false
-        val secret = store.smsSecret ?: return false
-        if (System.currentTimeMillis() > parsed.expiresAt) return false
-        if (store.usedSmsCommandIds.contains(parsed.commandId)) return false
+        val parsed = parseSmsCommand(message)
+        if (parsed == null) {
+            android.util.Log.w(TAG, "SMS command parse failed: ${message.take(80)}")
+            return false
+        }
+        val secret = store.smsSecret
+        if (secret.isNullOrBlank()) {
+            android.util.Log.w(TAG, "SMS command ${parsed.commandId}: no smsSecret on device")
+            return false
+        }
+        if (System.currentTimeMillis() > parsed.expiresAt) {
+            android.util.Log.w(TAG, "SMS command ${parsed.commandId}: expired")
+            return false
+        }
+        if (store.usedSmsCommandIds.contains(parsed.commandId)) {
+            android.util.Log.w(TAG, "SMS command ${parsed.commandId}: already used")
+            return false
+        }
 
         val payload = "DL1|${parsed.commandId}|${parsed.type}|${parsed.expiresAt}"
         val expected = hmac(payload, secret).take(32)
-        if (!constantTimeEquals(expected, parsed.signature)) return false
+        if (!constantTimeEquals(expected, parsed.signature)) {
+            android.util.Log.w(TAG, "SMS command ${parsed.commandId}: bad signature")
+            return false
+        }
 
         execute(AgentCommand(parsed.commandId, parsed.type, "sms fallback"))
         store.usedSmsCommandIds = store.usedSmsCommandIds + parsed.commandId
@@ -332,16 +349,20 @@ class AgentManager(context: Context) {
     }
 
     private fun parseSmsCommand(message: String): SmsCommand? {
-        val parts = message.trim().split('|')
+        // limit=5 keeps any trailing carrier junk attached to the signature field,
+        // which we then trim to the 32-char HMAC the server sends.
+        val parts = message.trim().split('|', limit = 5)
         if (parts.size != 5 || parts[0] != "DL1") return null
         val type = parts[2]
         if (type !in SMS_COMMAND_TYPES) return null
         val expiresAt = parts[3].toLongOrNull() ?: return null
+        val signature = parts[4].trim().take(32)
+        if (signature.length != 32) return null
         return SmsCommand(
             commandId = parts[1],
             type = type,
             expiresAt = expiresAt,
-            signature = parts[4],
+            signature = signature,
         )
     }
 
@@ -427,6 +448,7 @@ class AgentManager(context: Context) {
             ?: "unknown-${android.os.Build.SERIAL}"
 
     private companion object {
+        private const val TAG = "DeviceLockSms"
         private const val DAY_MS = 24L * 60L * 60L * 1000L
         private val SMS_COMMAND_TYPES = setOf("LOCK", "UNLOCK", "RELEASE")
     }

@@ -80,7 +80,8 @@ class AgentStore(context: Context) {
         set(value) = prefs.edit().putFloat(KEY_NEXT_AMOUNT_DUE, value).apply()
 
     var usedSmsCommandIds: Set<String>
-        get() = prefs.getStringSet(KEY_USED_SMS_COMMAND_IDS, emptySet()).orEmpty()
+        // Copy the set — Android returns a live reference that must not be reused.
+        get() = prefs.getStringSet(KEY_USED_SMS_COMMAND_IDS, emptySet())?.toSet().orEmpty()
         set(value) = prefs.edit().putStringSet(KEY_USED_SMS_COMMAND_IDS, value.toList().takeLast(MAX_USED_SMS_IDS).toSet()).apply()
 
     val isEnrolled: Boolean
@@ -144,8 +145,15 @@ class AgentStore(context: Context) {
             val prefs = try {
                 createEncrypted(context)
             } catch (e: Exception) {
+                // Keystore can be unusable after an OEM wipe or locked-down ROM.
+                // Fall back to a fresh encrypted store, then to plain prefs so the
+                // account screen can still open instead of crashing on launch.
                 context.deleteSharedPreferences(SECURE_PREFS)
-                createEncrypted(context)
+                try {
+                    createEncrypted(context)
+                } catch (e2: Exception) {
+                    context.getSharedPreferences(LEGACY_PREFS, Context.MODE_PRIVATE)
+                }
             }
             migrateLegacy(context, prefs)
             return prefs
