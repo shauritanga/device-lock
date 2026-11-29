@@ -12,8 +12,8 @@ import { SubscriptionAccessService } from './subscription-access.service';
 
 const READ_ONLY_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-/** Writes that stay open while a company is locked: signing in and signing the agreement. */
-const ALWAYS_ALLOWED = ['/v1/auth', '/v1/agreements/me'];
+/** Writes that stay open while a company is locked: signing in, agreement, notifications. */
+const ALWAYS_ALLOWED = ['/v1/auth', '/v1/agreements/me', '/v1/notifications'];
 
 /** Where phones are registered and sold — closed to Negotiation clients. */
 const PHONE_ROUTES = ['/v1/devices', '/v1/loans', '/v1/contracts'];

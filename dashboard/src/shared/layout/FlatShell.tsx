@@ -1,9 +1,10 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { Bell, Moon, PanelLeft, Sun, X } from '@/shared/icons';
+import { Moon, PanelLeft, Sun, X } from '@/shared/icons';
 import { useAuth } from '../auth/AuthContext';
 import { roleAllowed } from '../auth/roles';
 import { Avatar } from '../components/ui/misc';
+import { NotificationsBell } from '../components/NotificationsBell';
 import { useTheme } from '../theme/ThemeContext';
 import { cn } from '../lib/cn';
 import { AccountMenu, formatRole } from './AccountMenu';
@@ -218,9 +219,7 @@ function FlatShellInner({
             </h1>
           )}
           <div className="ml-auto flex shrink-0 items-center gap-2">
-            <button type="button" className={iconBtn} aria-label="Notifications">
-              <Bell className="h-4 w-4" />
-            </button>
+            <NotificationsBell className={iconBtn} />
             <button
               type="button"
               onClick={toggleTheme}

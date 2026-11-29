@@ -31,6 +31,9 @@ export const envSchema = z.object({
   // Days a package invoice may stay unpaid after its due date before the
   // company goes read-only again.
   SUBSCRIPTION_GRACE_DAYS: z.coerce.number().min(0).default(7),
+  // Days before an unpaid package invoice's due date to warn the shop
+  // (in-app notification + SMS).
+  SUBSCRIPTION_REMIND_DAYS: z.coerce.number().min(0).default(7),
 
   // Hours automatic payouts wait after a failed payout before trying again
   // (an admin can still force one). 0 = retry on every sweep.

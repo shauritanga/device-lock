@@ -3,10 +3,25 @@ import { EmailService } from './email.service';
 import { PushService } from './push.service';
 import { SmsService } from './sms.service';
 import { VoiceService } from './voice.service';
+import { StaffNotificationsController } from './staff-notifications.controller';
+import { StaffNotificationsService } from './staff-notifications.service';
 
 @Global()
 @Module({
-  providers: [PushService, SmsService, VoiceService, EmailService],
-  exports: [PushService, SmsService, VoiceService, EmailService],
+  controllers: [StaffNotificationsController],
+  providers: [
+    PushService,
+    SmsService,
+    VoiceService,
+    EmailService,
+    StaffNotificationsService,
+  ],
+  exports: [
+    PushService,
+    SmsService,
+    VoiceService,
+    EmailService,
+    StaffNotificationsService,
+  ],
 })
 export class NotificationsModule {}

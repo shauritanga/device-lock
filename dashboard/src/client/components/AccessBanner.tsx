@@ -8,12 +8,18 @@ type Access = {
   message: string;
   noPhones: boolean;
   invoice: { id: string; total: number; dueDate: string; status: string } | null;
+  warning: {
+    kind: 'INVOICE_DUE_SOON' | 'INVOICE_IN_GRACE';
+    message: string;
+    invoice: { id: string; total: number; dueDate: string; status: string };
+    daysUntilReadOnly: number;
+  } | null;
 };
 
 /**
- * Tells seller staff why their console is read-only (and what unlocks it), or
- * that their package doesn't include phone features. Renders nothing when
- * everything is fine.
+ * Tells seller staff why their console is read-only (and what unlocks it),
+ * warns when a package invoice is due soon / in grace, or that their package
+ * doesn't include phone features. Renders nothing when everything is fine.
  */
 export function AccessBanner() {
   const { data } = useQuery({
@@ -40,6 +46,24 @@ export function AccessBanner() {
         <p className="mt-2 text-xs text-amber-800/80 dark:text-amber-200/70">
           You can still view your data. Registering phones, sales, payments and staff changes are
           paused. Phones already enrolled keep working.
+        </p>
+      </div>
+    );
+  }
+
+  if (data.warning) {
+    const inv = data.warning.invoice;
+    return (
+      <div role="status" className="mb-6 rounded-xl2 border border-sky-300/60 bg-sky-50 px-5 py-4 dark:border-sky-500/30 dark:bg-sky-500/10">
+        <p className="text-sm font-semibold text-sky-900 dark:text-sky-200">
+          {data.warning.kind === 'INVOICE_IN_GRACE'
+            ? 'Package payment overdue'
+            : 'Package invoice due soon'}
+        </p>
+        <p className="mt-1 text-sm text-sky-900/90 dark:text-sky-100/90">{data.warning.message}</p>
+        <p className="mt-2 text-sm text-sky-950 dark:text-sky-50">
+          Invoice <span className="font-semibold tabular-nums">{money(inv.total)}</span>
+          {' · '}due {shortDate(inv.dueDate)}. Contact Linda to arrange payment.
         </p>
       </div>
     );

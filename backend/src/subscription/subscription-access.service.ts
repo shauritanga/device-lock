@@ -17,6 +17,8 @@ export type AccessReason =
   | 'PAYMENT_OVERDUE'
   | 'SUSPENDED';
 
+export type AccessWarningKind = 'INVOICE_DUE_SOON' | 'INVOICE_IN_GRACE';
+
 export interface AccessState {
   /** False = read-only: the company can look but not register phones, sell, etc. */
   allowed: boolean;
@@ -29,6 +31,17 @@ export interface AccessState {
   phoneAllowance: number | null;
   /** The invoice that must be paid to unlock, when there is one. */
   invoice: { id: string; total: number; dueDate: Date; status: string } | null;
+  /**
+   * Soft warning while the company can still work: invoice due soon, or past
+   * due but still inside the grace window before read-only.
+   */
+  warning: {
+    kind: AccessWarningKind;
+    message: string;
+    invoice: { id: string; total: number; dueDate: Date; status: string };
+    /** Days until read-only kicks in (0 = locks today after grace). */
+    daysUntilReadOnly: number;
+  } | null;
 }
 
 const CACHE_MS = 5_000;
@@ -44,12 +57,14 @@ const DAY_MS = 86_400_000;
 export class SubscriptionAccessService {
   private readonly cache = new Map<string, { at: number; state: AccessState }>();
   private readonly graceDays: number;
+  private readonly remindDays: number;
 
   constructor(
     private readonly prisma: PrismaService,
     config: ConfigService,
   ) {
     this.graceDays = Number(config.get('SUBSCRIPTION_GRACE_DAYS') ?? 7);
+    this.remindDays = Number(config.get('SUBSCRIPTION_REMIND_DAYS') ?? 7);
   }
 
   /** Drop the cached answer after an invoice or subscription changes. */
@@ -80,6 +95,7 @@ export class SubscriptionAccessService {
       noPhones: sub?.packageCode === CollectionsPackage.NEGOTIATION,
       phoneAllowance: sub?.phoneAllowance ?? null,
       invoice: null as AccessState['invoice'],
+      warning: null as AccessState['warning'],
     };
 
     if (!tenant?.subscriptionRequired) {
@@ -136,13 +152,14 @@ export class SubscriptionAccessService {
       };
     }
 
-    const cutoff = Date.now() - this.graceDays * DAY_MS;
-    const overdue = invoices.find(
+    const now = Date.now();
+    const cutoff = now - this.graceDays * DAY_MS;
+    const unpaid = invoices.filter(
       (i) =>
-        (i.status === CollectionsInvoiceStatus.OPEN ||
-          i.status === CollectionsInvoiceStatus.PAST_DUE) &&
-        i.dueDate.getTime() < cutoff,
+        i.status === CollectionsInvoiceStatus.OPEN ||
+        i.status === CollectionsInvoiceStatus.PAST_DUE,
     );
+    const overdue = unpaid.find((i) => i.dueDate.getTime() < cutoff);
     if (overdue) {
       return {
         ...base,
@@ -152,6 +169,50 @@ export class SubscriptionAccessService {
         invoice: toInvoice(overdue),
       };
     }
+
+    // Still allowed: warn if an unpaid invoice is due soon or inside grace.
+    const upcoming = unpaid
+      .slice()
+      .sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime())[0];
+    if (upcoming) {
+      const dueMs = upcoming.dueDate.getTime();
+      const lockAt = dueMs + this.graceDays * DAY_MS;
+      const daysUntilReadOnly = Math.max(0, Math.ceil((lockAt - now) / DAY_MS));
+      const daysUntilDue = Math.ceil((dueMs - now) / DAY_MS);
+      const inv = toInvoice(upcoming);
+
+      if (dueMs < now) {
+        return {
+          ...base,
+          allowed: true,
+          reason: 'OK',
+          message: 'Subscription active.',
+          invoice: inv,
+          warning: {
+            kind: 'INVOICE_IN_GRACE',
+            message: `Your package invoice is past due. Full access continues for ${daysUntilReadOnly} more day${daysUntilReadOnly === 1 ? '' : 's'} — pay to avoid read-only.`,
+            invoice: inv,
+            daysUntilReadOnly,
+          },
+        };
+      }
+      if (daysUntilDue <= this.remindDays) {
+        return {
+          ...base,
+          allowed: true,
+          reason: 'OK',
+          message: 'Subscription active.',
+          invoice: inv,
+          warning: {
+            kind: 'INVOICE_DUE_SOON',
+            message: `Your package invoice is due in ${daysUntilDue} day${daysUntilDue === 1 ? '' : 's'}. Pay on time to keep full access.`,
+            invoice: inv,
+            daysUntilReadOnly,
+          },
+        };
+      }
+    }
+
     return { ...base, allowed: true, reason: 'OK', message: 'Subscription active.' };
   }
 

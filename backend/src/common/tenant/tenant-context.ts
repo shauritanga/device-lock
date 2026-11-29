@@ -34,4 +34,5 @@ export const TENANT_SCOPED_MODELS = new Set<string>([
   'CommunicationLog',
   'PromiseToPay',
   'CollectionsInvoice',
+  'StaffNotification',
 ]);

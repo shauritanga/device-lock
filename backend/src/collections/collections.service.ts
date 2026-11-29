@@ -61,10 +61,13 @@ import {
 import { hashPassword } from '../auth/auth.service';
 import { generateTemporaryPassword } from '../common/crypto.util';
 import { EmailService } from '../notifications/email.service';
+import { SmsService, normalizeMsisdn } from '../notifications/sms.service';
+import { StaffNotificationsService } from '../notifications/staff-notifications.service';
 import type { Env } from '../config/env.validation';
 
 const SESSION_TTL_MS = 30 * 60 * 1000;
 const INVOICE_DUE_DAYS = 14;
+const DAY_MS = 86_400_000;
 
 const PLATFORM_STAFF_ROLE_LABELS: Record<string, string> = {
   COLLECTIONS_ADMIN: 'Collections Admin',
@@ -91,11 +94,15 @@ export class CollectionsService {
   private readonly logger = new Logger(CollectionsService.name);
   private readonly publicBaseUrl: string;
   private readonly uploadsRoot: string;
+  private readonly graceDays: number;
+  private readonly remindDays: number;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly callProvider: CallProviderService,
     private readonly email: EmailService,
+    private readonly sms: SmsService,
+    private readonly staffNotifications: StaffNotificationsService,
     private readonly access: SubscriptionAccessService,
     config: ConfigService<Env, true>,
   ) {
@@ -106,12 +113,16 @@ export class CollectionsService {
     // resolved relative to this file so it's correct in both dev (src) and
     // built (dist) layouts regardless of the process's cwd.
     this.uploadsRoot = path.join(__dirname, '..', '..', 'uploads');
+    this.graceDays = Number(config.get('SUBSCRIPTION_GRACE_DAYS', { infer: true }) ?? 7);
+    this.remindDays = Number(config.get('SUBSCRIPTION_REMIND_DAYS', { infer: true }) ?? 7);
   }
 
-  /** Nightly: past-due invoices + break PTPs + roll collector stats + sync cases. */
+  /** Nightly: renew invoices, past-due, expiry reminders, PTP/stats/case sync. */
   @Cron(CronExpression.EVERY_DAY_AT_3AM)
   async runNightlyMaintenance() {
+    const renewed = await this.generateOpenMonthInvoices();
     const pastDue = await this.processPastDueInvoices();
+    const reminded = await this.sendSubscriptionReminders();
     const broken = await this.breakOverduePromises();
     const rolled = await this.rollAllCollectorsDaily();
     const synced = await this.syncAllActiveSubscriptions();
@@ -125,9 +136,9 @@ export class CollectionsService {
       );
     }
     this.logger.log(
-      `Collections nightly: pastDue=${pastDue.markedPastDue}, ` +
-        `brokenPtps=${broken.broken}, rolled=${rolled.rolled}, casesSynced=${synced.cases}, ` +
-        `autoAssigned=${autoAssigned}`,
+      `Collections nightly: renewed=${renewed.generated}, pastDue=${pastDue.markedPastDue}, ` +
+        `reminded=${reminded.reminded}, brokenPtps=${broken.broken}, rolled=${rolled.rolled}, ` +
+        `casesSynced=${synced.cases}, autoAssigned=${autoAssigned}`,
     );
   }
 
@@ -2268,8 +2279,37 @@ export class CollectionsService {
     actor: AuthUser,
   ) {
     this.assertPlatformAdmin(actor);
+    return this.upsertCollectionsInvoice(dto.tenantId, dto.asOf);
+  }
+
+  /** Nightly / cron: open an invoice for the current month for every live subscription. */
+  async generateOpenMonthInvoices(asOf?: string) {
+    const subs = await this.prisma.collectionsSubscription.findMany({
+      where: {
+        status: {
+          in: [
+            CollectionsSubscriptionStatus.ACTIVE,
+            CollectionsSubscriptionStatus.PAST_DUE,
+          ],
+        },
+      },
+      select: { tenantId: true },
+    });
+    const results = [];
+    for (const s of subs) {
+      results.push(await this.upsertCollectionsInvoice(s.tenantId, asOf));
+    }
+    return { generated: results.length, invoices: results };
+  }
+
+  async generateAllOpenMonth(actor: AuthUser, asOf?: string) {
+    this.assertPlatformAdmin(actor);
+    return this.generateOpenMonthInvoices(asOf);
+  }
+
+  private async upsertCollectionsInvoice(tenantId: string, asOf?: string) {
     const sub = await this.prisma.collectionsSubscription.findUnique({
-      where: { tenantId: dto.tenantId },
+      where: { tenantId },
       include: { tenant: { select: { id: true, name: true } } },
     });
     if (!sub) throw new NotFoundException('Collections subscription not found');
@@ -2282,14 +2322,14 @@ export class CollectionsService {
       );
     }
 
-    const asOf = dto.asOf ? new Date(dto.asOf) : new Date();
+    const asOfDate = asOf ? new Date(asOf) : new Date();
     const periodStart = new Date(
-      Date.UTC(asOf.getUTCFullYear(), asOf.getUTCMonth(), 1),
+      Date.UTC(asOfDate.getUTCFullYear(), asOfDate.getUTCMonth(), 1),
     );
     const periodEnd = new Date(
-      Date.UTC(asOf.getUTCFullYear(), asOf.getUTCMonth() + 1, 1),
+      Date.UTC(asOfDate.getUTCFullYear(), asOfDate.getUTCMonth() + 1, 1),
     );
-    const activeDevices = await this.countActiveDevices(dto.tenantId);
+    const activeDevices = await this.countActiveDevices(tenantId);
     const def = COLLECTIONS_PACKAGES[sub.packageCode];
     const total = subscriptionMonthly(sub, activeDevices);
     const phones = sub.phoneAllowance ?? activeDevices;
@@ -2317,6 +2357,16 @@ export class CollectionsService {
 
     const dueDate = new Date(periodStart);
     dueDate.setUTCDate(dueDate.getUTCDate() + INVOICE_DUE_DAYS);
+
+    const existing = await this.prisma.collectionsInvoice.findUnique({
+      where: {
+        subscriptionId_periodStart: {
+          subscriptionId: sub.id,
+          periodStart,
+        },
+      },
+      select: { id: true },
+    });
 
     const invoice = await this.prisma.collectionsInvoice.upsert({
       where: {
@@ -2360,32 +2410,23 @@ export class CollectionsService {
     });
 
     this.access.invalidate(sub.tenantId);
-    return invoice;
-  }
 
-  async generateAllOpenMonth(actor: AuthUser, asOf?: string) {
-    this.assertPlatformAdmin(actor);
-    const subs = await this.prisma.collectionsSubscription.findMany({
-      where: {
-        status: {
-          in: [
-            CollectionsSubscriptionStatus.ACTIVE,
-            CollectionsSubscriptionStatus.PAST_DUE,
-          ],
-        },
-      },
-      select: { tenantId: true },
-    });
-    const results = [];
-    for (const s of subs) {
-      results.push(
-        await this.generateCollectionsInvoice(
-          { tenantId: s.tenantId, asOf },
-          actor,
-        ),
-      );
+    // New monthly invoice: tell the shop once (in-app + SMS). If it is
+    // already inside the due-soon window, stamp that reminder too so the
+    // nightly job does not send a second SMS the same day.
+    if (!existing && invoice.status === CollectionsInvoiceStatus.OPEN) {
+      await this.notifyPackageInvoice(invoice, 'created');
+      const dueSoon =
+        invoice.dueDate.getTime() <= Date.now() + this.remindDays * DAY_MS;
+      if (dueSoon) {
+        await this.prisma.collectionsInvoice.update({
+          where: { id: invoice.id },
+          data: { remindedDueSoonAt: new Date() },
+        });
+      }
     }
-    return { generated: results.length, invoices: results };
+
+    return invoice;
   }
 
   async markInvoicePaid(
@@ -2401,6 +2442,10 @@ export class CollectionsService {
     if (inv.status === CollectionsInvoiceStatus.VOID) {
       throw new BadRequestException('Cannot pay a void invoice');
     }
+
+    const wasLocked =
+      inv.status === CollectionsInvoiceStatus.PAST_DUE ||
+      inv.status === CollectionsInvoiceStatus.OPEN;
 
     const updated = await this.prisma.collectionsInvoice.update({
       where: { id },
@@ -2423,7 +2468,22 @@ export class CollectionsService {
       },
       data: { status: CollectionsSubscriptionStatus.ACTIVE },
     });
+    await this.prisma.tenant.update({
+      where: { id: inv.tenantId },
+      data: { subscriptionStatus: 'ACTIVE' },
+    });
     this.access.invalidate(inv.tenantId);
+
+    if (wasLocked) {
+      await this.staffNotifications.notifyTenant({
+        tenantId: inv.tenantId,
+        type: 'SUBSCRIPTION_INVOICE',
+        title: 'Package payment confirmed',
+        body: 'Your package invoice is paid. Full access to Linda is restored.',
+        href: '/collections',
+        metadata: { invoiceId: inv.id },
+      });
+    }
 
     return updated;
   }
@@ -2446,8 +2506,9 @@ export class CollectionsService {
   }
 
   /**
-   * Mark OPEN invoices past dueDate as PAST_DUE and suspend those subscriptions
-   * (managed queue stops receiving new work via ACTIVE-only sync).
+   * Mark OPEN invoices past dueDate as PAST_DUE and flag those subscriptions
+   * (managed queue stops receiving new work via ACTIVE-only sync). Notify the
+   * shop once — they stay writable until the grace period ends.
    */
   async processPastDueInvoices(actor?: AuthUser) {
     if (actor) this.assertPlatformAdmin(actor);
@@ -2457,6 +2518,7 @@ export class CollectionsService {
         status: CollectionsInvoiceStatus.OPEN,
         dueDate: { lt: now },
       },
+      include: { tenant: { select: { id: true, name: true } } },
     });
     let suspended = 0;
     for (const inv of overdue) {
@@ -2468,9 +2530,179 @@ export class CollectionsService {
         where: { id: inv.subscriptionId },
         data: { status: CollectionsSubscriptionStatus.PAST_DUE },
       });
+      await this.prisma.tenant.update({
+        where: { id: inv.tenantId },
+        data: { subscriptionStatus: 'PAST_DUE' },
+      });
+      this.access.invalidate(inv.tenantId);
+      if (!inv.remindedPastDueAt) {
+        await this.notifyPackageInvoice(
+          { ...inv, status: CollectionsInvoiceStatus.PAST_DUE },
+          'past_due',
+        );
+      }
       suspended += 1;
     }
     return { markedPastDue: overdue.length, subscriptionsAffected: suspended };
+  }
+
+  /**
+   * Warn shops whose unpaid package invoice is due within SUBSCRIPTION_REMIND_DAYS,
+   * or whose grace window is about to end (read-only imminent).
+   */
+  async sendSubscriptionReminders() {
+    const now = Date.now();
+    const remindUntil = new Date(now + this.remindDays * DAY_MS);
+    const lockCutoff = new Date(now - this.graceDays * DAY_MS);
+
+    const open = await this.prisma.collectionsInvoice.findMany({
+      where: {
+        status: {
+          in: [CollectionsInvoiceStatus.OPEN, CollectionsInvoiceStatus.PAST_DUE],
+        },
+        dueDate: { lte: remindUntil },
+      },
+      include: { tenant: { select: { id: true, name: true } } },
+    });
+
+    let reminded = 0;
+    for (const inv of open) {
+      const dueMs = inv.dueDate.getTime();
+      const pastDue = dueMs < now;
+      const locked = dueMs < lockCutoff.getTime();
+
+      if (locked) {
+        // Already read-only; remind once more if we haven't since going past due.
+        if (!inv.remindedPastDueAt) {
+          await this.notifyPackageInvoice(inv, 'locked');
+          reminded += 1;
+        }
+        continue;
+      }
+
+      if (pastDue) {
+        if (!inv.remindedPastDueAt) {
+          await this.notifyPackageInvoice(inv, 'past_due');
+          reminded += 1;
+        }
+        continue;
+      }
+
+      // Due soon (within remind window, not yet due).
+      if (!inv.remindedDueSoonAt) {
+        await this.notifyPackageInvoice(inv, 'due_soon');
+        reminded += 1;
+      }
+    }
+    return { reminded };
+  }
+
+  private async notifyPackageInvoice(
+    inv: {
+      id: string;
+      tenantId: string;
+      total: Prisma.Decimal | number;
+      dueDate: Date;
+      currency?: string;
+      status: CollectionsInvoiceStatus | string;
+      tenant?: { name: string } | null;
+    },
+    kind: 'created' | 'due_soon' | 'past_due' | 'locked',
+  ) {
+    const total = Number(inv.total).toLocaleString('en-TZ');
+    const due = inv.dueDate.toISOString().slice(0, 10);
+    const company = inv.tenant?.name ?? 'your company';
+    const daysLeft = Math.max(
+      0,
+      Math.ceil((inv.dueDate.getTime() + this.graceDays * DAY_MS - Date.now()) / DAY_MS),
+    );
+
+    let type: 'SUBSCRIPTION_INVOICE' | 'SUBSCRIPTION_DUE_SOON' | 'SUBSCRIPTION_PAST_DUE' | 'SUBSCRIPTION_LOCKED';
+    let title: string;
+    let body: string;
+    let sms: string;
+
+    if (kind === 'created') {
+      type = 'SUBSCRIPTION_INVOICE';
+      title = 'New package invoice';
+      body = `Invoice of TZS ${total} is ready. Pay by ${due} to keep full access.`;
+      sms = `Linda: package invoice TZS ${total} for ${company} is ready. Pay by ${due} to keep full access.`;
+    } else if (kind === 'due_soon') {
+      type = 'SUBSCRIPTION_DUE_SOON';
+      title = 'Package invoice due soon';
+      body = `Your package invoice of TZS ${total} is due on ${due}. Pay to avoid read-only access.`;
+      sms = `Linda: package invoice TZS ${total} for ${company} is due on ${due}. Pay to keep full access.`;
+    } else if (kind === 'past_due') {
+      type = 'SUBSCRIPTION_PAST_DUE';
+      title = 'Package invoice past due';
+      body = `Your package invoice of TZS ${total} is past due. Full access continues for about ${daysLeft} day${daysLeft === 1 ? '' : 's'} — pay Linda to avoid read-only.`;
+      sms = `Linda: package invoice TZS ${total} for ${company} is past due. ~${daysLeft}d until read-only. Pay to keep access.`;
+    } else {
+      type = 'SUBSCRIPTION_LOCKED';
+      title = 'Account is read-only';
+      body = `Your package invoice of TZS ${total} is overdue. The console is read-only until payment is confirmed.`;
+      sms = `Linda: ${company} is read-only — package invoice TZS ${total} unpaid. Pay Linda to restore access.`;
+    }
+
+    await this.staffNotifications.notifyTenant({
+      tenantId: inv.tenantId,
+      type,
+      title,
+      body,
+      href: '/collections',
+      metadata: { invoiceId: inv.id, kind },
+    });
+
+    const phones = await this.subscriptionContactPhones(inv.tenantId);
+    for (const phone of phones) {
+      await this.sms.send(phone, sms);
+    }
+
+    const stamp =
+      kind === 'due_soon'
+        ? { remindedDueSoonAt: new Date() }
+        : kind === 'past_due' || kind === 'locked'
+          ? { remindedPastDueAt: new Date() }
+          : {};
+    if (Object.keys(stamp).length) {
+      await this.prisma.collectionsInvoice.update({
+        where: { id: inv.id },
+        data: stamp,
+      });
+    }
+  }
+
+  /** Owner phones + payout number — deduped — for package billing SMS. */
+  private async subscriptionContactPhones(tenantId: string): Promise<string[]> {
+    const [tenant, owners] = await Promise.all([
+      this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { payoutPhone: true },
+      }),
+      this.prisma.user.findMany({
+        where: {
+          tenantId,
+          role: UserRole.OWNER,
+          isActive: true,
+          phone: { not: null },
+        },
+        select: { phone: true },
+      }),
+    ]);
+    const raw = [
+      ...owners.map((o) => o.phone).filter((p): p is string => !!p),
+      ...(tenant?.payoutPhone ? [tenant.payoutPhone] : []),
+    ];
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const p of raw) {
+      const n = normalizeMsisdn(p);
+      if (n.length >= 12 && !seen.has(n)) {
+        seen.add(n);
+        out.push(n);
+      }
+    }
+    return out;
   }
 
   async billingSummaryForTenant(actor: AuthUser, tenantId?: string) {
